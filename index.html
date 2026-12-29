@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An experimental, personal Texas airfield weather dashboard.">
+<title>Lack of Weather · WX</title>
+<script>
+/* ===============================================================
+   CONFIG — Change site and location settings here, not below.
+   Coordinates and map bounds are [latitude, longitude].
+   =============================================================== */
+const CONFIG = {
+  site: { first: 'Lack of', last: 'Weather', tag: 'WX', area: 'Texas', discussionUrl: '' },
+  timeZone: 'America/Chicago',
+  units: { temperature: 'F', wind: 'kt' },
+  model: null, // No forecast model in Step 1.
+  rings: [],   // No range rings in Step 1.
+  home: { code: 'KSKF', name: 'Kelly Field Airport', position: [29.384, -98.581], elevationFt: 691 },
+  watched: [ // The home airfield is automatically added first.
+    { code: 'KSSF', name: 'Stinson Municipal Airport', position: [29.33698, -98.47104] },
+    { code: 'KSAT', name: 'San Antonio International Airport', position: [29.53396, -98.46906] },
+    { code: 'KCVB', name: 'Castroville Municipal Airport', position: [29.34239, -98.85122] },
+    { code: 'KRND', name: 'Randolph Air Force Base', position: [29.52891, -98.27803] },
+    { code: 'KPEZ', name: 'Pleasanton Municipal Airport', position: [28.95419, -98.51997] },
+    { code: 'KHDO', name: 'South Texas Regional Airport at Hondo', position: [29.35913, -99.17749] },
+    { code: 'KBAZ', name: 'New Braunfels National Airport', position: [29.70575, -98.04322] },
+    { code: 'KERV', name: 'Kerrville Municipal Airport', position: [29.97667, -99.08547] },
+    { code: 'KHYI', name: 'San Marcos Regional Airport', position: [29.89275, -97.86300] }
+  ],
+  map: {
+    areaBounds: [[25.75, -106.75], [36.58, -93.45]],
+    contextBounds: [[22, -113], [41, -87]],
+    minZoom: 4, maxZoom: 13, homeZoom: 9, findZoom: 10, homeClearancePx: 22
+  },
+  colors: {
+    header: '#33383f', page: '#15181c', panel: '#1e2329', inset: '#191d22', raised: '#272d34',
+    border: '#424a53', controlBorder: '#737d87', accent: '#ffa04d', accentInk: '#22170e',
+    text: '#f5eee5', muted: '#c1b8ae', focus: '#ffd0a3', good: '#b0dfc6', warning: '#ffd2a1',
+    mapBase: '#202a2b', state: '#a4f4ff', country: '#ffe071', station: '#f5eee5',
+    watch: '#ffc88e', stationEdge: '#14191e'
+  },
+  borders: { states: { weight: 1.6 }, countries: { weight: 2.1 } },
+  sources: {
+    iem: { name: 'Iowa Environmental Mesonet', url: 'https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py', network: 'TX_ASOS', hours: 3,
+      docs: 'https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?help', terms: 'https://mesonet.agron.iastate.edu/disclaimer.php' },
+    nws: { name: 'National Weather Service', url: 'https://api.weather.gov/stations/', regional: ['KAMA','KLBB','KELP','KDFW','KIAH','KAUS','KCRP','KBRO'], docs: 'https://www.weather.gov/documentation/services-web-api' },
+    aviation: { name: 'Aviation Weather Center', docs: 'https://aviationweather.gov/data/api/' },
+    office: { label: 'Austin/San Antonio (EWX) · home area', url: 'https://www.weather.gov/ewx/' },
+    imagery: { name: 'NASA GIBS · Blue Marble', docs: 'https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api',
+      url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg',
+      valid: 'August 2004 composite · static, not live weather', maxNativeZoom: 8, brightness: 0.76 },
+    boundaries: { name: 'Natural Earth', docs: 'https://www.naturalearthdata.com/', valid: 'Static reference · Natural Earth v5.1.2 (May 2023)',
+      base: 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/10m_cultural/',
+      states: 'ne_10m_admin_1_states_provinces_lines.shp', countries: 'ne_10m_admin_0_boundary_lines_land.shp' },
+    airports: { name: 'Public FAA airport records via AirNav', base: 'https://www.airnav.com/airport/' },
+    leaflet: 'https://leafletjs.com/'
+  },
+  timing: {
+    maxReportMinutes: 120, futureToleranceMinutes: 5, iemMinutes: 60, nwsMinutes: 15,
+    iemRetryMinutes: 15, staticRetryMinutes: 15, rateLimitMinutes: 30, timeoutSeconds: 25,
+    timerSeconds: 30, stationCacheHours: 6
+  }
+};
+/* ========================= END CONFIG ========================== */
+for (const [key, value] of Object.entries(CONFIG.colors)) document.documentElement.style.setProperty('--' + key, value);
+document.documentElement.style.setProperty('--imageryBrightness', CONFIG.sources.imagery.brightness);
+</script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<style>
+  :root {color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--radius:13px}
+  *,*::before,*::after{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--page);color:var(--text);line-height:1.48}
+  h1,h2,h3,p,dl,dd{margin:0} h2{font-size:1.38rem;line-height:1.18;letter-spacing:-.025em}
+  a{color:var(--accent);text-underline-offset:.17em} a:hover{text-decoration-thickness:2px}
+  button,input,select{font:inherit} button,.action,select,input[type="search"]{border:1px solid var(--controlBorder);border-radius:8px;color:var(--text);background:var(--raised)}
+  button,.action{min-height:40px;padding:.45rem .72rem;font-weight:650;font-size:.84rem;cursor:pointer}
+  button:hover:not(:disabled),.action:hover:not([aria-disabled="true"]){border-color:var(--accent);color:var(--accent)}
+  button:disabled,[aria-disabled="true"]{cursor:default;color:var(--muted)}
+  button.primary,button[aria-pressed="true"],.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+  button.primary:hover:not(:disabled),button[aria-pressed="true"]:hover,.tabs button[aria-selected="true"]:hover{color:var(--accentInk);background:var(--focus)}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+  summary{cursor:pointer;color:var(--text);padding:.5rem 0;font-size:.85rem;font-weight:650}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .skip{position:fixed;top:12px;left:12px;z-index:2000;transform:translateY(-160%);padding:10px;background:var(--panel)} .skip:focus{transform:none}
+  .shell{width:min(100% - 48px, 1480px);margin-inline:auto}
+  .brandbar{background:linear-gradient(115deg,var(--header),var(--page) 82%);border-bottom:1px solid var(--border)}
+  .brand-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:114px;padding-block:.8rem}
+  .brand-row h1{font-size:clamp(1.65rem,4vw,2.65rem);letter-spacing:-.061em;line-height:1.04;font-weight:820}
+  .brand-row h1 span{color:var(--accent)}
+  .eyebrow{font-size:.71rem;font-weight:770;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);margin-bottom:.34rem}
+  .tagline{margin:.45rem 0 0;letter-spacing:.28em}
+  .clock{text-align:right;font-variant-numeric:tabular-nums}
+  .clock strong{display:block;font-size:clamp(.95rem,2.1vw,1.3rem);white-space:nowrap}
+  .clock small{display:block;font-size:.77rem;color:var(--muted)}
+  main{padding-block:1.3rem 1.7rem;display:grid;gap:1.15rem}
+  .area-row,.section-head,.map-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem 1rem}
+  .area-row h2{font-size:clamp(1.65rem,3vw,2.2rem)}
+  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+  .action{display:inline-flex;align-items:center;text-decoration:none} .action[aria-disabled="true"]{border-style:dashed}
+  .muted,.fine{color:var(--muted)} .fine{font-size:.78rem}
+  .status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+  .panel,.status-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);min-width:0}
+  .status-card{border-left:3px solid var(--accent);padding:.85rem .95rem}
+  .status-head{display:flex;align-items:baseline;gap:.6rem;margin-bottom:.32rem}
+  .status-head span{font-size:.77rem;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+  .status-card h3{font-size:1rem} #refresh-feedback{margin-top:.4rem;padding-top:.35rem;border-top:1px solid var(--border)} .status-card p{font-size:.81rem;overflow-wrap:anywhere}
+  .status-line{color:var(--good);font-weight:650;margin-top:.24rem}
+  .status-line[data-tone="warn"]{color:var(--warning)} .status-line[data-tone="quiet"]{color:var(--muted)}
+  .workspace{display:grid;grid-template-columns:290px minmax(0,1fr);gap:.85rem;align-items:start}
+  .workspace.wide{grid-template-columns:minmax(0,1fr)}
+  .sidebar{padding:.9rem;display:grid;gap:.82rem}
+  .sidebar h2{font-size:1.17rem}
+  .quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem}
+  .quick-grid button{padding-inline:.3rem}
+  .more{border-bottom:1px solid var(--border);padding-bottom:.25rem}
+  .more .actions{padding-bottom:.5rem}
+  .search-row{display:grid;gap:.27rem;font-size:.82rem;font-weight:650}
+  input[type="search"]{padding:.52rem .55rem;width:100%;min-height:40px}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.27rem}
+  .tabs button{padding-inline:.2rem;font-size:.8rem}
+  .layer-list{display:grid;gap:.52rem} .layer{background:var(--inset);border:1px solid var(--border);border-radius:10px;padding:.66rem}
+  .layer-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .layer h3{font-size:.91rem} .layer .desc{font-size:.78rem;color:var(--muted);margin:.26rem 0 .35rem}
+  .layer-state{font-size:.71rem;font-weight:740;color:var(--muted);margin-top:.16rem}
+  .layer-state.on{color:var(--good)} .layer summary{font-size:.77rem} .layer details{border-top:1px solid var(--border);margin-top:.42rem}
+  .layer-info{font-size:.73rem;color:var(--muted);overflow-wrap:anywhere}
+  .option-row{display:flex;align-items:center;justify-content:space-between;gap:.55rem;margin:.38rem 0;font-size:.78rem}
+  .option-row input[type="color"]{width:44px;height:34px;cursor:pointer} .option-row input[type="range"]{width:86px;accent-color:var(--accent)}
+  .switch{flex:none;display:grid;place-items:center;width:44px;height:40px;cursor:pointer;position:relative}
+  .switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .track{display:block;pointer-events:none;width:37px;height:22px;border-radius:15px;border:1px solid var(--controlBorder);background:var(--raised);position:relative}
+  .track::after{position:absolute;content:"";height:14px;width:14px;border-radius:50%;background:var(--muted);top:3px;left:3px}
+  .switch input:checked + .track{background:var(--accent);border-color:var(--accent)}
+  .switch input:checked + .track::after{background:var(--accentInk);left:18px}
+  .switch input:focus-visible + .track{outline:3px solid var(--focus);outline-offset:3px}
+  .map-panel{padding:.85rem;display:grid;gap:.65rem}
+  .map-panel:fullscreen{padding:clamp(.5rem,2vw,1.5rem);display:flex;flex-direction:column;background:var(--page);width:100%;height:100%;overflow:auto}
+  .map-panel:fullscreen .map-frame{flex:1 0 310px;height:auto}
+  .map-head .actions button{font-size:.78rem}
+  .chips{display:flex;flex-wrap:wrap;gap:.38rem;align-items:center;min-height:34px}
+  .chip{font-size:.74rem;min-height:34px;border:1px solid var(--controlBorder);padding:.27rem .58rem;border-radius:99px}
+  .chip b{margin-left:.26rem;font-size:.95rem;line-height:1;color:var(--accent)}
+  .map-frame{position:relative;isolation:isolate;min-width:0;height:clamp(450px,62vh,700px);border:1px solid var(--border);border-radius:10px;margin:0;background:var(--mapBase)}
+  .wide .map-frame{height:clamp(480px,75vh,880px)}
+  #map{width:100%;height:100%;background:var(--mapBase);border-radius:inherit}
+  .imagery-pane{filter:brightness(var(--imageryBrightness)) saturate(.85)}
+  .map-key{position:absolute;right:9px;bottom:35px;z-index:800;max-width:min(235px,calc(100% - 30px));padding:.48rem .6rem;background:var(--panel);border:1px solid var(--controlBorder);border-radius:9px;box-shadow:0 4px 14px #0005;font-size:.78rem}
+  .map-key .eyebrow{font-size:.62rem;margin:0} .map-key strong{display:block;margin-bottom:.25rem}
+  .map-key button{min-height:32px;font-size:.74rem;padding:.22rem .45rem}
+  .map-key ul{list-style:none;padding:0;margin:.42rem 0 0;display:grid;gap:.26rem}
+  .legend-line{display:inline-block;vertical-align:middle;width:16px;margin-right:.43rem;border-top:3px solid var(--line)}
+  .legend-dot{display:inline-block;vertical-align:middle;width:10px;height:10px;margin-right:.55rem;border-radius:50%;background:var(--dot)}
+  .map-note{display:flex;justify-content:space-between;gap:.35rem .9rem;flex-wrap:wrap}
+  .map-error{position:absolute;inset:0;z-index:500;display:grid;place-items:center;text-align:center;padding:1rem}
+  .leaflet-container{font-family:inherit} .leaflet-container :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .leaflet-container .leaflet-control-attribution{background:var(--panel);color:var(--text);font-size:10px;max-width:100%;padding:.15rem .33rem}
+  .leaflet-container .leaflet-control-attribution a{color:var(--accent)}
+  .leaflet-bar a,.leaflet-bar a:hover,.leaflet-bar a.leaflet-disabled{background:var(--panel);color:var(--text);border-color:var(--controlBorder)}
+  .leaflet-bar a:hover{color:var(--accent)}
+  .leaflet-marker-icon.wx-icon{background:transparent;border:none;display:grid;place-items:center;border-radius:50%}
+  .dot{border-radius:50%;width:9px;height:9px;background:var(--station);border:1.5px solid var(--stationEdge);box-shadow:0 0 0 1px var(--stationEdge);pointer-events:none}
+  .dot.watched{width:11px;height:11px;background:var(--watch)}
+  .dot.home{width:16px;height:16px;background:var(--accent);border:2px solid var(--stationEdge);box-shadow:0 0 0 1.5px var(--accent),0 0 0 3px var(--stationEdge)}
+  .dot.no-report:not(.home){background:var(--mapBase);border:2px solid var(--watch)}
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
+  .leaflet-popup-content-wrapper{border:1px solid var(--controlBorder);border-radius:10px}
+  .leaflet-popup-content{margin:14px 22px 14px 14px;overflow-wrap:anywhere}
+  .leaflet-container a.leaflet-popup-close-button{color:var(--text)}
+  .popup-name{color:var(--muted);display:block;margin-bottom:.35rem} .popup-box dl{margin-top:.45rem}
+  .station-panel{padding:1rem}
+  .station-panel .section-head{margin-bottom:.58rem}
+  .unit-set{display:flex;gap:.25rem;align-items:center;flex-wrap:wrap}
+  .unit-set button{min-width:43px} .unit-set span{margin-right:.3rem}
+  .station-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:.65rem;margin-top:.72rem}
+  .station-card{background:var(--inset);border:1px solid var(--border);border-radius:10px;padding:.7rem;min-width:0}
+  .station-card.home{border-color:var(--accent)}
+  .station-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+  .station-head button{color:var(--accent);font-size:.92rem;letter-spacing:.055em;padding:.25rem .5rem;min-height:34px}
+  .station-name{color:var(--text);font-size:.82rem;font-weight:650;margin:.36rem 0 .42rem;min-height:2.4em}
+  .station-card dl,.popup-box dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.19rem .57rem;font-size:.78rem}
+  dt{color:var(--muted)} dd{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .report-note{font-size:.76rem;color:var(--warning);margin-top:.35rem}
+  .station-card details,.popup-box details{margin-top:.44rem;border-top:1px solid var(--border)}
+  .station-card summary,.popup-box summary{font-size:.77rem} .raw{white-space:pre-wrap;overflow-wrap:anywhere;font: .75rem/1.43 ui-monospace,monospace;margin:.15rem 0 .35rem;color:var(--text)}
+  .method{padding:.3rem 1rem} .method summary{font-size:.93rem}
+  .method ul{margin:.15rem 0 .85rem;padding-left:1.25rem;font-size:.83rem;color:var(--muted)} .method li+li{margin-top:.45rem}
+  footer{border-top:1px solid var(--border);padding:1rem 0 1.6rem;font-size:.81rem;color:var(--muted)}
+  footer .notice{font-weight:680;color:var(--text);margin-top:.45rem}
+  @media(max-width:900px){.map-head .actions{width:100%}.workspace{grid-template-columns:260px minmax(0,1fr)}}
+  @media(max-width:740px){.shell{width:calc(100% - 26px)}.workspace{grid-template-columns:minmax(0,1fr)}.status-grid{gap:.48rem}.map-frame{height:clamp(400px,57vh,560px)}.map-head .actions{width:auto}}
+  @media(max-width:510px){.status-grid{grid-template-columns:1fr}.brand-row{min-height:94px;gap:.5rem}.brand-row h1{font-size:1.6rem}.clock small{font-size:.68rem}.area-row .actions{width:100%}.map-panel{padding:.62rem}.map-head .actions{width:100%}.map-head .actions button{min-height:42px}.map-key{bottom:42px}.station-panel{padding:.75rem} main{gap:.85rem}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to dashboard</a>
+<header class="brandbar">
+  <div class="shell brand-row">
+    <div><h1><span id="brand-first" style="color:inherit">Lack of</span> <span id="brand-last">Weather</span></h1><p class="eyebrow tagline" id="tagline">WX</p></div>
+    <time id="clock" class="clock"><strong id="clock-time">—</strong><small id="clock-date">Local time</small></time>
+  </div>
+</header>
+<main class="shell" id="main" tabindex="-1">
+  <noscript><p class="panel" style="padding:1rem">Open this file in a browser with JavaScript enabled to load the map and observations.</p></noscript>
+  <div class="area-row">
+    <div><p class="eyebrow">Weather dashboard</p><h2 id="area-title">Texas</h2></div>
+    <div class="actions">
+      <a id="discussion" class="action" aria-disabled="true" aria-describedby="discussion-note">Join the discussion</a>
+      <span id="discussion-note" class="fine">Not configured</span>
+      <button type="button" class="primary" id="refresh">Refresh data</button>
+    </div>
+  </div>
+  <section class="status-grid" aria-label="Data status">
+    <article class="status-card"><div class="status-head"><span aria-hidden="true">01</span><h3>Surface observations</h3></div><p id="obs-source" class="muted">Waiting for the dashboard to start</p><p id="obs-time" class="status-line" data-tone="quiet">No valid time yet</p><p id="obs-issue" class="muted"></p><p id="refresh-feedback" class="fine" role="status" hidden></p></article>
+    <article class="status-card"><div class="status-head"><span aria-hidden="true">02</span><h3>Forecast model</h3></div><p class="muted" id="model-source">Source: not configured</p><p class="status-line" data-tone="quiet">Not active · no valid time</p><p class="muted">No model estimates in Step 1.</p></article>
+    <article class="status-card"><div class="status-head"><span aria-hidden="true">03</span><h3>Forecast office</h3></div><p class="muted"><a id="office-link">Forecast office</a></p><p class="status-line" data-tone="quiet">Not active · no valid time</p><p class="muted">Office products are not loaded in Step 1.</p></article>
+  </section>
+  <section class="workspace" id="workspace" aria-label="Map workspace">
+    <aside class="panel sidebar" id="sidebar" aria-labelledby="layer-title">
+      <div><p class="eyebrow">Map controls</p><h2 id="layer-title">Layers &amp; views</h2></div>
+      <div class="quick-grid" id="quick-views" aria-label="Quick views"></div>
+      <details class="more" id="more-views"><summary>More views</summary><div class="actions" id="extra-views"></div></details>
+      <label class="search-row" for="layer-search">Find a layer<input id="layer-search" type="search" placeholder="Try: reports or borders" autocomplete="off"></label>
+      <div class="tabs" role="tablist" aria-label="Layer category">
+        <button id="tab-weather" role="tab" type="button" aria-selected="true" aria-controls="layer-results">Weather</button>
+        <button id="tab-alerts" role="tab" type="button" aria-selected="false" aria-controls="layer-results" tabindex="-1">Alerts</button>
+        <button id="tab-map" role="tab" type="button" aria-selected="false" aria-controls="layer-results" tabindex="-1">Map</button>
+      </div>
+      <div id="layer-results" class="layer-list" role="tabpanel" aria-labelledby="tab-weather" tabindex="0"></div>
+      <p id="search-announcement" class="sr" aria-live="polite"></p>
+    </aside>
+    <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
+      <div class="map-head">
+        <div><p class="eyebrow">Map workspace</p><h2 id="map-title">Texas airfield map</h2></div>
+        <div class="actions">
+          <button type="button" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="true">Hide sidebar</button>
+          <button type="button" id="expand" aria-pressed="false">Expand map</button>
+          <button type="button" id="fullscreen">Full screen</button>
+          <button type="button" id="reset">Reset view</button>
+        </div>
+      </div>
+      <div class="chips" id="chips" aria-label="Enabled layers"></div>
+      <div class="map-frame">
+        <div id="map" role="region" aria-label="Interactive Texas airfield map" aria-describedby="map-help"></div>
+        <p id="map-error" class="map-error" hidden></p>
+        <div class="map-key" id="map-key">
+          <p class="eyebrow">Current view</p><strong id="view-name">Texas overview</strong>
+          <button type="button" id="legend-toggle" aria-expanded="false" aria-controls="legend">Show legends</button>
+          <ul id="legend" hidden></ul>
+        </div>
+      </div>
+      <div class="map-note fine"><p id="map-help">Select a dot for its report. Zoom in if dots overlap.</p><p id="imagery-status"></p></div>
+      <p id="boundary-status" class="fine"></p>
+    </section>
+  </section>
+  <section class="panel station-panel" id="station-watch" aria-labelledby="station-title">
+    <div class="section-head">
+      <div><p class="eyebrow">Surface observations</p><h2 id="station-title">Station watch</h2></div>
+      <div class="unit-set" role="group" aria-label="Temperature units"><span class="fine">Temperature</span><button type="button" id="unit-f" aria-pressed="true" aria-label="Degrees Fahrenheit">°F</button><button type="button" id="unit-c" aria-pressed="false" aria-label="Degrees Celsius">°C</button></div>
+    </div>
+    <p class="fine" id="station-intro"></p>
+    <div class="station-grid" id="station-grid"></div>
+  </section>
+  <details class="panel method" id="method"><summary>Data sources and method</summary><ul id="method-list"></ul></details>
+  <p id="announcement" class="sr" role="status" aria-live="polite"></p>
+</main>
+<footer><div class="shell"><p id="credits">Map and data credits are listed in Data sources and method.</p><p class="notice">Experimental and personal. Not an official weather source. Not for flight planning or safety decisions.</p></div></footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const S = CONFIG.sources, T = CONFIG.timing, MIN = 60000;
+const watched = [CONFIG.home, ...CONFIG.watched];
+const watchByCode = new Map(watched.map(s => [s.code, s]));
+const catalog = {
+  reports: { tab: 'weather', title: 'Airfield reports', chip: 'Airfield reports', desc: 'Observed airport weather. Select a dot for details.' },
+  imagery: { tab: 'map', title: 'Satellite basemap', chip: 'Satellite', desc: 'Darkened satellite mosaic for geographic context.' },
+  states: { tab: 'map', title: 'State / province borders', chip: 'State / province', desc: 'Internal state and province boundary lines.' },
+  countries: { tab: 'map', title: 'Country borders', chip: 'Country borders', desc: 'International land boundary lines.' }
+};
+const views = {
+  texas: { title: `${CONFIG.site.area} overview`, short: `${CONFIG.site.area} overview`, layers: ['reports','imagery','states','countries'], extent: 'texas' },
+  watch: { title: 'Watch area', short: 'Watch area', layers: ['reports','imagery','states','countries'], extent: 'watch' },
+  home: { title: `${CONFIG.home.code} home field`, short: 'Home field', layers: ['reports','imagery','states','countries'], extent: 'home' },
+  borders: { title: 'Borders only', short: 'Borders only', layers: ['states','countries'], extent: 'texas' },
+  reports: { title: 'Reports only', short: 'Reports only', layers: ['reports'], extent: 'texas' },
+  satellite: { title: 'Satellite only', short: 'Satellite only', layers: ['imagery'], extent: 'texas' }
+};
+const state = {
+  on: new Set(views.texas.layers), view: 'texas', customLabel: '', tab: 'weather',
+  temp: CONFIG.units.temperature, sidebar: true, expanded: false,
+  borderStyle: {
+    states: { color: CONFIG.colors.state, weight: CONFIG.borders.states.weight },
+    countries: { color: CONFIG.colors.country, weight: CONFIG.borders.countries.weight }
+  },
+  data: { iem: new Map(), nws: new Map() },
+  task: new Map(), due: new Map(), issue: new Map(),
+  map: null, mapFailed: false, tiles: null, tileStatus: 'Waiting for tiles', tileErrors: 0, tileLoads: 0, tileRetryAt: 0,
+  shapes: {}, markers: new Map(), selection: null, popup: null, movingToView: false
+};
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const localDate = new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.timeZone, weekday:'short', month:'short', day:'numeric', year:'numeric' });
+const localClock = new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.timeZone, hour:'numeric', minute:'2-digit', timeZoneName:'short' });
+const localReport = new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.timeZone, month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short' });
+const put = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+const node = (tag, text, css) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (css) n.className = css; return n; };
+const link = (text, href) => { const n = node('a', text); n.href = href; return n; };
+const button = (text, click, css) => { const b = node('button', text, css); b.type = 'button'; b.addEventListener('click',click); return b; };
+const say = text => put($('announcement'), text);
+const fmt = date => localReport.format(new Date(date));
+const age = (time, now = Date.now()) => `${Math.max(0, Math.floor((now - time) / MIN))} min old`;
+const fresh = (report, now = Date.now()) => !!report && report.time <= now + T.futureToleranceMinutes * MIN && now - report.time < T.maxReportMinutes * MIN;
+const canRun = id => !document.hidden && state.on.has(id);
+const until = key => state.due.get(key) || 0;
+const delay = (key, minutes, retry = 0) => state.due.set(key, Math.max(Date.now() + minutes * MIN, retry));
+
+// Keep recently fetched observations and server-request cooldowns through reloads.
+// No identifiers about visitors are saved.
+const CACHE_KEY = 'lack-of-weather:v1:' + S.iem.network + ':' + watched.map(s => s.code).join(',');
+function readCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (!c || typeof c !== 'object') return;
+    const now = Date.now();
+    for (const source of ['iem','nws']) for (const r of (Array.isArray(c[source]) ? c[source] : [])) {
+      if (r && /^[A-Z0-9]{3,4}$/.test(r.code) && Number.isFinite(r.time) && r.time >= now - T.stationCacheHours * 60 * MIN
+          && r.time <= now + T.futureToleranceMinutes * MIN && r.source === source) state.data[source].set(r.code,r);
+    }
+    for (const [key, end] of Object.entries(c.due || {})) if (Number.isFinite(end) && end > now) state.due.set(key,end);
+    for (const [key, text] of Object.entries(c.issue || {})) if (state.due.has(key) && typeof text === 'string') state.issue.set(key,text);
+  } catch { /* Private browsing and storage restrictions do not prevent live requests. */ }
+}
+function writeCache() {
+  try {
+    const keep = r => r.time >= Date.now() - T.stationCacheHours * 60 * MIN;
+    const entry = Object.fromEntries(['iem','nws'].map(id => [id,[...state.data[id].values()].filter(keep)]));
+    entry.due = Object.fromEntries([...state.due].filter(([k,v]) => (k === 'iem' || k.startsWith('nws')) && v > Date.now()));
+    entry.issue = Object.fromEntries([...state.issue].filter(([k]) => Object.hasOwn(entry.due,k)));
+    localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+  } catch { /* In-tab cache still works. */ }
+}
+function bestReport(code) {
+  const first = state.data.iem.get(code), backup = state.data.nws.get(code);
+  if (fresh(first)) return first;
+  if (fresh(backup)) return backup;
+  return !first || (backup && backup.time > first.time) ? backup : first;
+}
+function reportIds() { return new Set([...state.data.iem.keys(), ...state.data.nws.keys()]); }
+function formatTemp(c) { return c == null ? 'Not reported' : `${Math.round(state.temp === 'F' ? c * 9 / 5 + 32 : c)} °${state.temp}`; }
+function formatWind(r) {
+  if (r.speed == null) return 'Not reported';
+  if (r.speed === 0) return `Calm · 0 ${CONFIG.units.wind}`;
+  const direction = r.direction === 'VRB' ? 'Variable · ' : r.direction == null ? '' : `${String(Math.round(r.direction)).padStart(3,'0')}° true · `;
+  return `${direction}${Math.round(r.speed)} ${CONFIG.units.wind}`;
+}
+
+function numeric(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || !/^-?\d+(\.\d+)?$/.test(value.trim())) return null;
+  return Number(value);
+}
+function iemTime(value) {
+  if (!value) return NaN;
+  const text = value.trim().replace(' ', 'T');
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)?$/.test(text)) return NaN;
+  return Date.parse(/(?:Z|[+-]\d\d:\d\d)$/.test(text) ? text : text + 'Z');
+}
+function csvRows(text) {
+  const lines = []; let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      if (quoted && text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = !quoted;
+    } else if (!quoted && (c === ',' || c === '\n' || c === '\r')) {
+      row.push(cell); cell = '';
+      if (c !== ',') { if (row.some(Boolean)) lines.push(row); row = []; if (c === '\r' && text[i + 1] === '\n') i++; }
+    } else cell += c;
+  }
+  if (quoted) throw new Error('Invalid CSV response');
+  if (row.length || cell) { row.push(cell); lines.push(row); }
+  return lines.filter(r => !r[0].trimStart().startsWith('#'));
+}
+function rawWind(raw) {
+  if (!raw) return null;
+  const m = raw.split(/\s+RMK\b/i)[0].match(/(?:^|\s)(\d{3}|VRB|\/\/\/)(\d{2,3}|\/\/)(?:G(\d{2,3}))?(KT|MPS|KMH)\b/i);
+  if (!m) return null;
+  const factor = { KT: 1, MPS: 1.94384449, KMH: 1 / 1.852 }[m[4].toUpperCase()];
+  const speed = numeric(m[2]), gust = numeric(m[3]);
+  return { direction: m[1].toUpperCase() === 'VRB' ? 'VRB' : numeric(m[1]), speed: speed == null ? null : speed * factor, gust: gust > 0 ? gust * factor : null };
+}
+function rawTemperature(raw) {
+  if (!raw) return null;
+  const precise = /\bT([01]\d{3})(?:[01]\d{3}|\/{4})?(?=\s|=|$)/.exec(raw.split(/\s+RMK\b/i)[1] || '');
+  if (precise) return (precise[1][0] === '1' ? -1 : 1) * Number(precise[1].slice(1)) / 10;
+  const main = /(?:^|\s)(M?\d{2})\/(?:M?\d{2}|XX|\/\/)?(?=\s|=|$)/i.exec(raw.split(/\s+RMK\b/i)[0]);
+  return main ? Number(main[1].toUpperCase().replace('M','-')) : null;
+}
+function codeFromIem(station, raw) {
+  const id = station.trim().toUpperCase();
+  const rawId = (raw || '').toUpperCase().match(/(?:^|\s)([A-Z][A-Z0-9]{3})\s+(?:COR\s+)?\d{6}Z\b/)?.[1];
+  if (rawId && (rawId === id || rawId.slice(1) === id)) return rawId;
+  return /^[A-Z]{3}$/.test(id) ? 'K' + id : /^[A-Z0-9]{3,4}$/.test(id) ? id : null;
+}
+function inside(position, bounds) {
+  if (!Array.isArray(position)) return false;
+  const [lat,lon] = position, [[s,w],[n,e]] = bounds;
+  return Number.isFinite(lat) && Number.isFinite(lon) && lat >= s && lat <= n && lon >= w && lon <= e;
+}
+function parseIem(text, now = Date.now()) {
+  const rows = csvRows(text.replace(/^\uFEFF/,''));
+  const columns = (rows.shift() || []).map(v => v.trim().toLowerCase());
+  if (!['station','valid','tmpf','sknt','metar'].every(key => columns.includes(key))) throw new Error('Unexpected observation columns');
+  const indexes = Object.fromEntries(columns.map((v,i) => [v,i]));
+  const result = new Map();
+  for (const row of rows) {
+    const get = key => row[indexes[key]]?.trim() || '';
+    if (!get('station')) continue;
+    const raw = get('metar');
+    if (/\bNIL\b/.test(raw) || /^(?:M|null)$/i.test(raw)) continue;
+    const time = iemTime(get('valid')), code = codeFromIem(get('station'),raw);
+    if (!code || !raw || !Number.isFinite(time) || time > now + T.futureToleranceMinutes * MIN) continue;
+    const position = watchByCode.get(code)?.position || [numeric(get('lat') || get('latitude')),numeric(get('lon') || get('longitude'))];
+    if (!inside(position, CONFIG.map.contextBounds)) continue;
+    if (result.get(code)?.time > time) continue;
+    const fahr = numeric(get('tmpf')), wind = rawWind(raw), g = numeric(get('gust')), dir = numeric(get('drct'));
+    result.set(code, {
+      code, source: 'iem', name: watchByCode.get(code)?.name || '', time, position, raw,
+      celsius: fahr == null ? rawTemperature(raw) : (fahr - 32) * 5 / 9,
+      speed: wind?.speed ?? numeric(get('sknt')),
+      direction: wind?.direction ?? (dir != null && dir >= 0 && dir <= 360 ? dir : null),
+      gust: wind ? wind.gust : g > 0 ? g : null
+    });
+  }
+  return result;
+}
+function measure(quantity, kind) {
+  const value = numeric(quantity?.value), unit = quantity?.unitCode?.split(':').pop();
+  if (value == null) return null;
+  if (kind === 'temp') return unit === 'degC' ? value : unit === 'degF' ? (value - 32) * 5 / 9 : unit === 'K' ? value - 273.15 : null;
+  if (kind === 'dir') return ['degree_(angle)','deg'].includes(unit) && value >= 0 && value <= 360 ? value : null;
+  const factors = { 'm_s-1': 1.94384449, 'km_h-1': 1 / 1.852, 'mi_h-1': 1 / 1.15077945, kt: 1 };
+  return Object.hasOwn(factors,unit) && value >= 0 ? value * factors[unit] : null;
+}
+function parseNws(feature, code, now = Date.now()) {
+  const p = feature?.properties;
+  if (!p || !p.timestamp) return null;
+  const time = Date.parse(p.timestamp);
+  if (!Number.isFinite(time) || time > now + T.futureToleranceMinutes * MIN) return null;
+  const raw = typeof p.rawMessage === 'string' ? p.rawMessage.trim() : '';
+  if (/\bNIL\b/.test(raw)) return null;
+  const wind = rawWind(raw), gust = measure(p.windGust,'speed');
+  const coordinates = feature.geometry?.type === 'Point' ? feature.geometry.coordinates : null;
+  const position = watchByCode.get(code)?.position || (coordinates ? [coordinates[1], coordinates[0]] : null);
+  if (!inside(position,CONFIG.map.contextBounds)) return null;
+  const r = { code, source:'nws', name: watchByCode.get(code)?.name || '', time, position, raw,
+    celsius: measure(p.temperature,'temp') ?? rawTemperature(raw),
+    speed: wind?.speed ?? measure(p.windSpeed,'speed'),
+    direction: wind?.direction ?? measure(p.windDirection,'dir'), gust: wind ? wind.gust : gust > 0 ? gust : null };
+  return raw || r.celsius != null || r.speed != null || r.gust != null ? r : null;
+}
+
+/* ----------------------------- Feed requests ----------------------------- */
+class FeedError extends Error {
+  constructor(status, header) {
+    super(`HTTP ${status}`);
+    this.status = status;
+    const n = Number(header);
+    this.retryAt = header ? (/^\d+$/.test(header.trim()) ? Date.now() + n * 1000 : Date.parse(header)) || 0 : 0;
+  }
+}
+async function request(url, parent, format = 'json') {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (parent.aborted) cancel();
+  parent.addEventListener('abort',cancel,{once:true});
+  const timer = setTimeout(cancel,T.timeoutSeconds * 1000);
+  try {
+    const response = await fetch(url, { signal:controller.signal, credentials:'omit', cache:'default' });
+    if (response.status === 204) return null;
+    if (!response.ok) throw new FeedError(response.status,response.headers.get('Retry-After'));
+    if (format === 'text') return await response.text();
+    if (format === 'binary') return await response.arrayBuffer();
+    return await response.json();
+  } finally { clearTimeout(timer); parent.removeEventListener('abort',cancel); }
+}
+function issueText(error) {
+  if (error.status === 429) return 'Rate limited (HTTP 429); waiting before retry';
+  if (error.status === 503) return 'Temporarily unavailable (HTTP 503); waiting before retry';
+  if (error.status) return `Request failed (HTTP ${error.status})`;
+  if (error.name === 'AbortError') return 'Request timed out';
+  if (error instanceof TypeError) return 'Could not reach the source (network or browser access)';
+  return 'Source returned unreadable data';
+}
+function iemUrl() {
+  const u = new URL(S.iem.url);
+  const p = new URLSearchParams({ network:S.iem.network, hours:String(S.iem.hours), tz:'Etc/UTC', format:'comma', latlon:'yes', missing:'empty', report_type:'3,4' });
+  for (const col of ['tmpf','drct','sknt','gust','metar']) p.append('data',col);
+  u.search = p.toString();
+  return u.href;
+}
+function remember(target, incoming) {
+  const now = Date.now();
+  for (const [id,r] of target) if (now - r.time > T.stationCacheHours * 60 * MIN) target.delete(id);
+  for (const [id,r] of incoming) if (!target.has(id) || r.time >= target.get(id).time) target.set(id,r);
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+async function updateReports() {
+  if (!canRun('reports') || state.task.has('reports')) return;
+  const controller = new AbortController(), signal = controller.signal;
+  const available = () => !signal.aborted && canRun('reports');
+  // Work out whether a network request is needed before marking the UI as fetching.
+  function backupCandidates() {
+    const anyRegional = [...state.data.iem.values()].some(r => !watchByCode.has(r.code) && fresh(r));
+    const eligible = [...watched.map(s => s.code), ...(anyRegional ? [] : S.nws.regional)];
+    return eligible.filter(code => !fresh(state.data.iem.get(code)) && !fresh(state.data.nws.get(code)) && Date.now() >= until('nws:' + code));
+  }
+  if (Date.now() < until('iem') && (Date.now() < until('nws') || !backupCandidates().length)) return;
+  state.task.set('reports',controller);
+  renderReports();
+  try {
+    if (Date.now() >= until('iem') && available()) {
+      try {
+        // Avoid repeating a just-started batch if visibility changes mid-request.
+        delay('iem',1);
+        const response = await request(iemUrl(),signal,'text');
+        if (!available()) return;
+        const rows = response == null ? new Map() : parseIem(response);
+        remember(state.data.iem,rows);
+        delay('iem',T.iemMinutes);
+        if ([...rows.values()].some(r => fresh(r))) state.issue.delete('iem');
+        else state.issue.set('iem', 'No fresh reports in the latest response');
+      } catch (error) {
+        if (!available()) return;
+        const slow = error.status === 429 || error.status === 503 || error.retryAt;
+        delay('iem',slow ? T.rateLimitMinutes : T.iemRetryMinutes,error.retryAt);
+        state.issue.set('iem',issueText(error));
+      }
+      writeCache();
+      renderReports();
+    }
+    if (available() && Date.now() >= until('nws')) {
+      state.issue.delete('nws');
+      let fetched = 0;
+      for (const code of backupCandidates()) {
+        if (fetched++) await wait(1000);
+        if (!available()) break;
+        const key = 'nws:' + code;
+        delay(key,1);
+        try {
+          const result = await request(`${S.nws.url}${encodeURIComponent(code)}/observations/latest`,signal);
+          if (!available()) break;
+          const r = parseNws(result,code);
+          if (r) remember(state.data.nws,[[code,r]]);
+          if (fresh(r)) state.issue.delete(key);
+          else state.issue.set(key,r ? 'Backup report is too old' : 'Backup did not return an observation');
+          delay(key,T.nwsMinutes);
+        } catch (error) {
+          if (!available()) break;
+          if (error.status === 404) state.issue.set(key,'Backup has no report for this station');
+          else state.issue.set(key,issueText(error));
+          delay(key,T.nwsMinutes,error.retryAt);
+          if (error.status === 429 || error.status === 503 || error.retryAt || !error.status || error.status === 403 || error.status >= 500) {
+            delay('nws',error.status === 429 || error.status === 503 || error.retryAt ? T.rateLimitMinutes : T.nwsMinutes,error.retryAt);
+            state.issue.set('nws',issueText(error));
+            writeCache();
+            break;
+          }
+        }
+        writeCache();
+        renderReports();
+      }
+    }
+  } finally {
+    state.task.delete('reports');
+    if (!document.hidden) renderReports();
+  }
+}
+
+function setStatus(id, title, text, problem, tone) {
+  put($(`${id}-source`),title); put($(`${id}-time`),text); put($(`${id}-issue`),problem);
+  $(`${id}-time`).dataset.tone = tone;
+}
+function observationStatus() {
+  if (!state.on.has('reports')) {
+    setStatus('obs',`Available: ${S.iem.name}; ${S.nws.name} backup`, 'Off · no valid time', 'Enable Airfield reports to load observations.', 'quiet');
+    return;
+  }
+  const current = [...reportIds()].map(bestReport).filter(r => fresh(r)).sort((a,b) => a.time - b.time);
+  const used = [...new Set(current.map(r => S[r.source].name))];
+  const validCount = watched.filter(s => fresh(bestReport(s.code))).length;
+  const problem = [];
+  if (state.issue.has('iem')) problem.push(`IEM: ${state.issue.get('iem')}.`);
+  if (state.issue.has('nws')) problem.push(`NWS backup: ${state.issue.get('nws')}.`);
+  if (state.task.has('reports')) problem.push('Checking feeds…');
+  if (validCount < watched.length) problem.push(`${validCount}/${watched.length} watched fields have a fresh report.`);
+  if (!current.length) {
+    const older = [...reportIds()].map(bestReport).some(Boolean);
+    setStatus('obs',`Primary: ${S.iem.name} · NWS backup`, older ? 'No fresh valid time · older reports hidden' : 'No fresh valid time yet', problem.join(' '), state.task.has('reports') ? 'quiet' : 'warn');
+  } else {
+    const last = current.at(-1), first = current[0];
+    const status = first.time === last.time ? `Valid ${fmt(last.time)} · ${age(last.time)}` : `Latest ${fmt(last.time)} · ${age(last.time)}`;
+    setStatus('obs',`Showing: ${used.join(' + ')}`, status, `${problem.join(' ')}${problem.length ? ' ' : ''}${current.length} current station${current.length === 1 ? '' : 's'}.`, problem.length ? 'warn' : 'good');
+  }
+}
+
+function reportFields(parent, isPopup = false) {
+  const dl = node('dl'), values = {};
+  for (const [key,label] of Object.entries({temp:'Temperature',wind:'Wind',gust:'Gusts',time:'Report time',age:'Age',source:'Source'})) {
+    const value = node('dd');
+    dl.append(node('dt',label),value);
+    if (key === 'time') { values[key] = node('time'); value.append(values[key]); }
+    else values[key] = value;
+  }
+  const note = node('p',null,'report-note'), details = node('details'), summary = node('summary','Raw report'), raw = node('pre',null,'raw');
+  details.append(summary,raw);
+  if (!isPopup) parent.append(dl,note,details);
+  else parent.append(note,dl,details);
+  return { values, note, raw, details };
+}
+function renderFields(refs, code, isPopup = false) {
+  const enabled = state.on.has('reports'), r = enabled ? bestReport(code) : null, recent = fresh(r);
+  const unset = '—';
+  const { values:v, note, raw, details } = refs;
+  put(v.temp,recent ? formatTemp(r.celsius) : unset);
+  put(v.wind,recent ? formatWind(r) : unset);
+  put(v.gust,recent ? (r.gust == null ? 'Not reported' : `${Math.round(r.gust)} ${CONFIG.units.wind}`) : unset);
+  put(v.time,r ? fmt(r.time) : unset);
+  if (r) v.time.dateTime = new Date(r.time).toISOString(); else v.time.removeAttribute('datetime');
+  put(v.age,r ? age(r.time) : unset);
+  put(v.source,r ? S[r.source].name : unset);
+  let status = '';
+  if (!enabled) status = 'Reports are off.';
+  else if (r && !recent) status = 'Stale report · values and raw text hidden.';
+  else if (!r) status = state.task.has('reports') ? 'Checking for a report…' : 'No report available.';
+  if (enabled && !recent && !isPopup && state.issue.has('nws:' + code)) status += ` ${state.issue.get('nws:' + code)}.`;
+  put(note,status); note.hidden = !status;
+  if (!recent) details.open = false;
+  put(raw,recent ? r.raw || 'Raw report not provided by this source.' : !enabled ? 'Reports are off.' : r ? 'Raw report hidden because it is stale.' : 'No raw report available.');
+}
+const stationRefs = new Map();
+function createStationCards() {
+  for (const s of watched) {
+    const isHome = s.code === CONFIG.home.code;
+    const card = node('article',null,'station-card' + (isHome ? ' home' : ''));
+    const head = node('div',null,'station-head'), title = node('h3');
+    const b = button(s.code,() => findStation(s)); b.setAttribute('aria-label',`Find ${s.code}, ${s.name}, on the map`);
+    title.append(b); head.append(title);
+    if (isHome) head.append(node('span',`Home · ${CONFIG.home.elevationFt} ft`,'fine'));
+    card.append(head,node('p',s.name,'station-name'));
+    stationRefs.set(s.code,reportFields(card));
+    $('station-grid').append(card);
+  }
+}
+function renderReports() {
+  observationStatus();
+  for (const [code,refs] of stationRefs) renderFields(refs,code);
+  if (state.selection && state.popup) renderFields(state.popup.refs,state.selection,true);
+  if (state.map) syncMarkers();
+  const layer = layerRefs.get('reports');
+  if (layer) {
+    const shown = $('obs-source').textContent;
+    put(layer.info,`${shown}. ${$('obs-time').textContent}.`);
+  }
+}
+/* ------------------------------- Map layers ------------------------------- */
+const attribution = {
+  imagery: `<a href="${S.imagery.docs}">NASA GIBS / MODIS</a>`,
+  borders: `<a href="${S.boundaries.docs}">Natural Earth</a>`
+};
+function initMap() {
+  if (state.map || state.mapFailed || document.hidden || !window.L) return;
+  try {
+    const map = L.map('map', { minZoom:CONFIG.map.minZoom,maxZoom:CONFIG.map.maxZoom,
+      maxBounds:CONFIG.map.contextBounds,maxBoundsViscosity:1,scrollWheelZoom:false,
+      zoomAnimation:!reduceMotion.matches,zoomSnap:.25,keyboard:true });
+    state.map = map;
+    map.attributionControl.setPrefix(`<a href="${S.leaflet}">Leaflet</a>`);
+    for (const [pane, z] of [['imagery',220],['states',410],['countries',415],['watch-markers',610],['home-marker',630]]) {
+      const el = map.createPane(pane);
+      el.style.zIndex = z;
+      if (['imagery','states','countries'].includes(pane)) el.style.pointerEvents = 'none';
+    }
+    map.getPane('imagery').classList.add('imagery-pane');
+    map.fitBounds(CONFIG.map.areaBounds,{padding:[12,12],animate:false});
+    map.on('zoomend',syncMarkers);
+    map.on('movestart', () => {
+      if (!state.movingToView && state.view) {
+        state.customLabel = 'Custom view'; state.view = null; renderView();
+      }
+    });
+    map.on('popupclose', e => {
+      if (state.popup?.leaflet === e.popup) { state.selection = null; state.popup = null; }
+    });
+    map.on('keypress', e => {
+      if (e.originalEvent?.key === 'Escape') map.closePopup();
+    });
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => { if (!document.hidden) map.invalidateSize({pan:false,debounceMoveend:true}); }).observe($('map'));
+    }
+  } catch {
+    try { state.map?.remove(); } catch { /* Leave the map disabled if cleanup also fails. */ }
+    state.map = null; state.mapFailed = true;
+    showMapError('The map could not start. Station watch can still load reports.');
+  }
+}
+function showMapError(text) {
+  put($('map-error'),text); $('map-error').hidden = false;
+  for (const id of ['reset','fullscreen','expand']) $(id).disabled = true;
+  $('map-key').hidden = true;
+}
+function layerOn(id) { return state.on.has(id); }
+function restyleBorder(id) {
+  const group = state.shapes[id];
+  if (group) group.setStyle(state.borderStyle[id]);
+  renderLegend();
+}
+
+// The Natural Earth files contain WGS 84 polyline geometry. Read just the line
+// records in our map region; no attribute table or third-party converter needed.
+function readBoundaryLines(buffer, bounds) {
+  if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 100) throw new Error('Missing boundary file');
+  const b = new DataView(buffer), lines = [];
+  if (b.getInt32(0) !== 9994 || b.getInt32(28,true) !== 1000) throw new Error('Invalid shapefile');
+  const [[south,west],[north,east]] = bounds;
+  const intersects = (loX,loY,hiX,hiY) => loX <= east && hiX >= west && loY <= north && hiY >= south;
+  for (let offset = 100; offset + 8 <= b.byteLength;) {
+    const len = b.getInt32(offset + 4) * 2, start = offset + 8, end = start + len;
+    if (len < 4 || end > b.byteLength) throw new Error('Invalid boundary record length');
+    offset = end;
+    const kind = b.getInt32(start,true);
+    if (kind === 0) continue;
+    if (![3,13,23].includes(kind) || len < 44) throw new Error('Expected boundary polylines');
+    if (!intersects(...[4,12,20,28].map(d => b.getFloat64(start + d,true)))) continue;
+    const parts = b.getInt32(start + 36,true), count = b.getInt32(start + 40,true), points = start + 44 + parts * 4;
+    if (parts < 1 || count < 2 || points + count * 16 > end) throw new Error('Invalid boundary points');
+    for (let part = 0; part < parts; part++) {
+      const a = b.getInt32(start + 44 + part * 4,true);
+      const z = part + 1 === parts ? count : b.getInt32(start + 48 + part * 4,true);
+      if (a < 0 || z > count || z <= a) throw new Error('Invalid boundary part');
+      let line = [], prior;
+      for (let i = a; i < z; i++) {
+        const x = b.getFloat64(points + i * 16,true), y = b.getFloat64(points + i * 16 + 8,true);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Invalid boundary coordinate');
+        const next = [y,x];
+        if (prior && intersects(Math.min(x,prior[1]),Math.min(y,prior[0]),Math.max(x,prior[1]),Math.max(y,prior[0]))) {
+          if (!line.length) line.push(prior);
+          line.push(next);
+        } else if (line.length) { lines.push(line); line = []; }
+        prior = next;
+      }
+      if (line.length) lines.push(line);
+    }
+  }
+  if (!lines.length) throw new Error('No boundary lines in this map region');
+  return lines;
+}
+async function updateBorder(id) {
+  if (!state.map || !canRun(id) || state.shapes[id] || state.task.has(id) || Date.now() < Math.max(until(id),until('boundaries'))) return;
+  const controller = new AbortController();
+  state.task.set(id,controller); renderMapStatus();
+  try {
+    const buffer = await request(S.boundaries.base + S.boundaries[id],controller.signal,'binary');
+    if (!canRun(id) || controller.signal.aborted) return;
+    const lines = readBoundaryLines(buffer,CONFIG.map.contextBounds);
+    state.shapes[id] = L.polyline(lines, { ...state.borderStyle[id], pane:id, interactive:false, smoothFactor:1.25, attribution:attribution.borders });
+    state.shapes[id].addTo(state.map);
+    state.issue.delete(id);
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      const slow = error.status === 429 || error.status === 503 || error.retryAt;
+      delay(id,slow ? T.rateLimitMinutes : T.staticRetryMinutes,error.retryAt);
+      if (slow) delay('boundaries',T.rateLimitMinutes,error.retryAt);
+      state.issue.set(id,issueText(error));
+    }
+  } finally { state.task.delete(id); if (!document.hidden) renderMapStatus(); }
+}
+function updateImagery() {
+  if (!state.map || !canRun('imagery')) return;
+  const map = state.map;
+  if (!state.tiles) {
+    state.tiles = L.tileLayer(S.imagery.url, { pane:'imagery', maxNativeZoom:S.imagery.maxNativeZoom,
+      maxZoom:CONFIG.map.maxZoom, bounds:CONFIG.map.contextBounds, noWrap:true, updateWhenIdle:true,
+      attribution:attribution.imagery });
+    state.tiles.on('loading', () => { state.tileErrors = 0; state.tileLoads = 0; state.tileStatus = 'Loading tiles'; renderMapStatus(); });
+    state.tiles.on('tileload', () => { state.tileLoads++; });
+    state.tiles.on('tileerror', () => { state.tileErrors++; });
+    state.tiles.on('load', () => {
+      state.tileStatus = state.tileErrors ? (state.tileLoads ? 'Some imagery tiles unavailable' : 'Imagery unavailable in this view') : 'Imagery loaded';
+      state.tileRetryAt = state.tileErrors ? Date.now() + T.staticRetryMinutes * MIN : 0;
+      renderMapStatus();
+    });
+  }
+  if (!map.hasLayer(state.tiles)) map.addLayer(state.tiles);
+}
+function renderMapStatus() {
+  const img = !layerOn('imagery') ? 'Off' : !state.map ? 'Map unavailable' : state.tileStatus;
+  put($('imagery-status'),`${S.imagery.name} · ${S.imagery.valid} · ${img}`);
+  const note = [];
+  for (const id of ['states','countries']) {
+    const label = catalog[id].chip;
+    const status = !layerOn(id) ? 'Off' : !state.map ? 'Map unavailable' : state.task.has(id) ? 'Loading' : state.issue.has(id) ? state.issue.get(id) : state.shapes[id] ? 'Loaded' : Date.now() < until('boundaries') ? 'Waiting to retry' : 'Waiting';
+    put(layerRefs.get(id).info,`${S.boundaries.name} · ${S.boundaries.valid}. ${status}.`);
+    if (layerOn(id) && state.issue.has(id)) note.push(`${label}: ${status}.`);
+  }
+  put(layerRefs.get('imagery').info,`${S.imagery.name} · ${S.imagery.valid}. ${img}.`);
+  $('boundary-status').hidden = !note.length;
+  put($('boundary-status'),note.join(' '));
+}
+function removeMarker(code) {
+  const pin = state.markers.get(code);
+  if (!pin) return;
+  pin.marker.remove(); state.markers.delete(code);
+}
+function syncMarkers() {
+  const map = state.map;
+  if (!map) return;
+  if (!layerOn('reports')) {
+    for (const code of state.markers.keys()) removeMarker(code);
+    return;
+  }
+  const candidates = new Map(watchByCode);
+  for (const code of reportIds()) {
+    const r = bestReport(code);
+    if (!candidates.has(code) && fresh(r) && inside(r.position,CONFIG.map.contextBounds)) candidates.set(code,r);
+  }
+  const homePoint = map.project(CONFIG.home.position);
+  for (const [code,s] of candidates) {
+    const home = code === CONFIG.home.code, isWatched = watchByCode.has(code), current = fresh(bestReport(code));
+    // KSKF has its own higher pane. At zooms where another dot would touch
+    // the home marker, hold that dot back until the user zooms closer.
+    if (!home && map.project(s.position).distanceTo(homePoint) < CONFIG.map.homeClearancePx && state.selection !== code) {
+      candidates.delete(code);
+      continue;
+    }
+    let pin = state.markers.get(code);
+    if (!pin) {
+      const dot = node('span',null,'dot');
+      dot.setAttribute('aria-hidden','true');
+      const icon = L.divIcon({className:'wx-icon',html:dot,iconSize:[24,24],iconAnchor:[12,12],popupAnchor:[0,-10]});
+      const marker = L.marker(s.position,{icon, pane:home ? 'home-marker' : isWatched ? 'watch-markers' : 'markerPane',
+        keyboard:true, autoPanOnFocus:true, riseOnHover:false, title:code}).addTo(map);
+      marker.getElement().setAttribute('aria-label',`${code}${s.name ? ', ' + s.name : ''}${home ? ', home airfield' : ''}. Open report`);
+      marker.on('click',() => openReport(code,marker));
+      marker.getElement().addEventListener('keydown',e => {
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); openReport(code,marker,true); }
+        if (e.key === 'Escape') map.closePopup();
+      });
+      pin = {marker,dot}; state.markers.set(code,pin);
+    } else if (!pin.marker.getLatLng().equals(s.position)) pin.marker.setLatLng(s.position);
+    const className = `dot${isWatched ? ' watched' : ''}${home ? ' home' : ''}${current ? '' : ' no-report'}`;
+    if (pin.dot.className !== className) pin.dot.className = className;
+  }
+  for (const code of state.markers.keys()) if (!candidates.has(code)) removeMarker(code);
+}
+function openReport(code, marker, focusPopup = false) {
+  if (state.selection === code && state.popup) {
+    if (focusPopup) state.popup.title.focus({preventScroll:true});
+    else state.map.closePopup();
+    return;
+  }
+  state.map.closePopup();
+  const s = watchByCode.get(code), box = node('div',null,'popup-box');
+  const title = node('strong',code + (code === CONFIG.home.code ? ' · Home' : '')); title.tabIndex = -1;
+  box.append(title);
+  if (s) box.append(node('span',s.name,'popup-name'));
+  const refs = reportFields(box,true);
+  renderFields(refs,code,true);
+  const popup = L.popup({maxWidth:235,minWidth:145, autoPanPaddingTopLeft:[14,18],autoPanPaddingBottomRight:[14,90]})
+    .setLatLng(marker.getLatLng()).setContent(box).openOn(state.map);
+  state.selection = code; state.popup = { refs, title, leaflet:popup };
+  box.addEventListener('keydown',e => {
+    if (e.key === 'Escape') { e.preventDefault(); state.map.closePopup(); marker.getElement()?.focus({preventScroll:true}); }
+  });
+  if (focusPopup) title.focus({preventScroll:true});
+}
+function findStation(s) {
+  if (!state.map) { say('Map unavailable. Station reports are still listed here.'); return; }
+  if (!layerOn('reports')) setLayer('reports',true);
+  state.map.closePopup();
+  state.view = null; state.customLabel = `${s.code} station`;
+  state.movingToView = true;
+  // Close watched fields must not disappear when located from the watch list.
+  state.selection = s.code;
+  state.map.setView(s.position,Math.max(CONFIG.map.findZoom,state.map.getZoom()),{animate:false});
+  syncMarkers(); state.selection = null; state.movingToView = false;
+  const pin = state.markers.get(s.code);
+  $('map-panel').scrollIntoView({block:'start',behavior:'auto'});
+  if (pin) openReport(s.code,pin.marker,true);
+  renderView(); say(`${s.code} located on the map.`);
+}
+/* -------------------------- Controls and layout -------------------------- */
+const layerRefs = new Map(), viewButtons = new Map();
+const tabs = ['weather','alerts','map'];
+function createLayerCards() {
+  for (const [id,details] of Object.entries(catalog)) {
+    const card = node('article',null,'layer'), row = node('div',null,'layer-row'), label = node('div');
+    const title = node('h3',details.title), enabled = node('p',null,'layer-state');
+    label.append(title,enabled);
+    const switchLabel = node('label',null,'switch'), toggle = node('input');
+    toggle.type = 'checkbox'; toggle.setAttribute('role','switch'); toggle.setAttribute('aria-label',details.title);
+    const track = node('span',null,'track'); track.setAttribute('aria-hidden','true');
+    switchLabel.append(toggle,track); row.append(label,switchLabel);
+    const info = node('p',null,'layer-info'), opts = node('details');
+    opts.append(node('summary','Options'));
+    if (id === 'reports') {
+      const unitsRow = node('label','Temperature','option-row'), choose = node('select');
+      choose.id = 'options-temp';
+      for (const unit of ['F','C']) { const item = node('option',`°${unit}`); item.value = unit; choose.append(item); }
+      choose.addEventListener('change',() => setTemperature(choose.value));
+      unitsRow.append(choose); opts.append(unitsRow,node('p',`Wind in knots. Readings are hidden after ${T.maxReportMinutes} minutes.`, 'fine'));
+    } else if (id === 'imagery') {
+      opts.append(node('p','Static background; detail is limited when zoomed in.','fine'));
+    } else {
+      const colorLabel = node('label','Line color','option-row'), color = node('input');
+      color.type = 'color'; color.value = state.borderStyle[id].color;
+      color.addEventListener('input',() => { state.borderStyle[id].color = color.value; restyleBorder(id); });
+      colorLabel.append(color);
+      const weightLabel = node('label','Width (px)','option-row'), weight = node('input');
+      weight.type = 'range'; weight.min = '0.5'; weight.max = '5'; weight.step = '0.1'; weight.value = state.borderStyle[id].weight;
+      const output = node('output',weight.value); weight.id = `width-${id}`; output.htmlFor = weight.id;
+      weight.addEventListener('input',() => { state.borderStyle[id].weight = Number(weight.value); put(output,weight.value); restyleBorder(id); });
+      weightLabel.append(weight,output); opts.append(colorLabel,weightLabel);
+    }
+    toggle.addEventListener('change',() => setLayer(id,toggle.checked));
+    card.append(row,node('p',details.desc,'desc'),info,opts);
+    layerRefs.set(id,{card,toggle,info,enabled}); $('layer-results').append(card);
+  }
+  const empty = node('p',null,'fine'); empty.id = 'layers-empty'; $('layer-results').append(empty);
+}
+function setTemperature(unit) {
+  if (!['F','C'].includes(unit)) return;
+  state.temp = unit;
+  $('unit-f').setAttribute('aria-pressed',String(unit === 'F'));
+  $('unit-c').setAttribute('aria-pressed',String(unit === 'C'));
+  $('options-temp').value = unit;
+  renderReports();
+}
+function filterLayers(announce = false) {
+  const q = $('layer-search').value.trim().toLowerCase(); let matching = 0;
+  for (const [id,detail] of Object.entries(catalog)) {
+    const match = q ? `${detail.title} ${detail.desc}`.toLowerCase().includes(q) : detail.tab === state.tab;
+    layerRefs.get(id).card.hidden = !match;
+    if (match) matching++;
+  }
+  $('layers-empty').hidden = matching > 0;
+  put($('layers-empty'),q ? 'No layers match your search.' : 'No alert layers are loaded in Step 1.');
+  if (announce) put($('search-announcement'),q ? `${matching} matching layer${matching === 1 ? '' : 's'}.` : 'Search cleared.');
+}
+function selectTab(id, focus = false) {
+  state.tab = id;
+  $('layer-search').value = '';
+  for (const tab of tabs) {
+    const current = id === tab, tabButton = $('tab-' + tab);
+    tabButton.setAttribute('aria-selected',String(current)); tabButton.tabIndex = current ? 0 : -1;
+  }
+  $('layer-results').setAttribute('aria-labelledby','tab-' + id);
+  filterLayers();
+  if (focus) $('tab-' + id).focus();
+}
+function renderView() {
+  put($('view-name'),state.view ? views[state.view].title : state.customLabel || 'Custom view');
+  for (const [id,b] of viewButtons) b.setAttribute('aria-pressed',String(id === state.view));
+}
+function goToExtent(extent) {
+  if (!state.map) return;
+  const map = state.map;
+  state.movingToView = true;
+  map.closePopup();
+  if (extent === 'home') map.setView(CONFIG.home.position,CONFIG.map.homeZoom,{animate:false});
+  else map.fitBounds(extent === 'watch' ? watched.map(s => s.position) : CONFIG.map.areaBounds,{padding:[12,12],animate:false});
+  state.movingToView = false;
+}
+function applyView(id) {
+  state.view = id; state.customLabel = '';
+  state.on = new Set(views[id].layers);
+  if (!layerOn('imagery')) state.tiles?.remove();
+  goToExtent(views[id].extent);
+  syncLayers();
+  if ($('more-views').open && ['reports','satellite'].includes(id)) {
+    $('more-views').open = false; $('more-views').querySelector('summary').focus();
+  }
+  say(`${views[id].title} view selected.`);
+}
+function setLayer(id,on) {
+  if (id === 'reports' && !on) state.map?.closePopup();
+  if (on) state.on.add(id); else state.on.delete(id);
+  state.view = null; state.customLabel = 'Custom view';
+  syncLayers();
+  say(`${catalog[id].title} ${on ? 'enabled' : 'off'}.`);
+}
+function renderLegend() {
+  const list = $('legend'); list.replaceChildren();
+  const swatch = (color,label,type) => {
+    const li = node('li'), mark = node('span',null,`legend-${type}`);
+    mark.style.setProperty(type === 'dot' ? '--dot' : '--line',color);
+    li.append(mark,label); list.append(li);
+  };
+  if (layerOn('reports')) {
+    swatch(CONFIG.colors.accent,`${CONFIG.home.code} home airfield`,'dot');
+    swatch(CONFIG.colors.watch,'Watched field','dot');
+    swatch(CONFIG.colors.station,'Other reporting field','dot');
+    list.append(node('li','Hollow dot: no fresh report','fine'));
+  }
+  for (const id of ['states','countries']) if (layerOn(id)) swatch(state.borderStyle[id].color,catalog[id].chip,'line');
+  if (layerOn('imagery')) list.append(node('li','Blue Marble · August 2004','fine'));
+  if (!state.on.size) list.append(node('li','No layers enabled.','fine'));
+}
+function renderControls() {
+  const chips = $('chips'); chips.replaceChildren();
+  for (const [id,{title,chip}] of Object.entries(catalog)) {
+    const on = layerOn(id), {toggle,enabled} = layerRefs.get(id);
+    toggle.checked = on; put(enabled,on ? 'Enabled' : 'Off'); enabled.classList.toggle('on',on);
+    if (on) {
+      const b = button(chip,() => {
+        setLayer(id,false);
+        const next = chips.querySelector('button');
+        (next || $('sidebar-toggle')).focus();
+      },'chip');
+      b.setAttribute('aria-label',`Turn off ${title}`);
+      const cross = node('b','×'); cross.setAttribute('aria-hidden','true'); b.append(cross); chips.append(b);
+    }
+  }
+  if (!state.on.size) chips.append(node('span','No layers enabled','fine'));
+  renderView(); renderLegend();
+}
+function syncLayers() {
+  for (const [id,task] of state.task) if (!layerOn(id)) task.abort();
+  if (state.map) {
+    if (!layerOn('imagery') && state.tiles) { state.tiles.remove(); state.tileStatus = 'Waiting for tiles'; }
+    for (const id of ['states','countries']) {
+      const layer = state.shapes[id];
+      if (!layer) continue;
+      if (!layerOn(id)) layer.remove();
+      else if (!state.map.hasLayer(layer)) layer.addTo(state.map);
+    }
+  }
+  renderControls(); tick();
+}
+function tickClock() {
+  const now = new Date();
+  $('clock').dateTime = now.toISOString();
+  put($('clock-time'),localClock.format(now)); put($('clock-date'),localDate.format(now));
+}
+function tick() {
+  if (document.hidden) return;
+  tickClock();
+  initMap();
+  renderReports();
+  updateImagery(); renderMapStatus();
+  for (const id of ['states','countries']) void updateBorder(id);
+  void updateReports();
+}
+let feedbackTimer;
+function refresh() {
+  if (document.hidden) return;
+  const wasBusy = state.task.size > 0;
+  tick();
+  if (layerOn('imagery') && state.tileRetryAt > 0 && Date.now() >= state.tileRetryAt) {
+    state.tileRetryAt = 0; state.tiles?.redraw();
+  }
+  let message;
+  if (state.task.size || wasBusy) message = 'Checking enabled data sources…';
+  else if (layerOn('reports') && Date.now() < until('iem')) message = `Cache or retry wait in effect. Next ${CONFIG.site.area} feed check: ${fmt(until('iem'))}.`;
+  else message = state.on.size ? 'Enabled layers checked. Cached layers are reused.' : 'No layers enabled. Nothing requested.';
+  const feedback = $('refresh-feedback');
+  feedback.hidden = false; put(feedback,message);
+  clearTimeout(feedbackTimer); feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 7000);
+}
+function layoutMap() {
+  const hide = !state.sidebar || state.expanded;
+  $('sidebar').hidden = hide;
+  $('workspace').classList.toggle('wide',hide);
+  $('sidebar-toggle').setAttribute('aria-expanded',String(!hide));
+  put($('sidebar-toggle'),hide ? 'Show sidebar' : 'Hide sidebar');
+  $('expand').setAttribute('aria-pressed',String(state.expanded));
+  put($('expand'),state.expanded ? 'Shrink map' : 'Expand map');
+  requestAnimationFrame(() => state.map?.invalidateSize({pan:false}));
+}
+function wireControls() {
+  for (const id of Object.keys(views)) {
+    const b = button(views[id].short,() => applyView(id));
+    viewButtons.set(id,b);
+    $(['reports','satellite'].includes(id) ? 'extra-views' : 'quick-views').append(b);
+  }
+  for (const [i,tab] of tabs.entries()) {
+    const control = $('tab-' + tab);
+    control.addEventListener('click',() => selectTab(tab));
+    control.addEventListener('keydown', e => {
+      const keys = {ArrowRight: (i+1)%tabs.length, ArrowLeft:(i+tabs.length-1)%tabs.length, Home:0, End:tabs.length-1};
+      if (!Object.hasOwn(keys,e.key)) return;
+      e.preventDefault(); selectTab(tabs[keys[e.key]],true);
+    });
+  }
+  $('layer-search').addEventListener('input',() => filterLayers(true));
+  $('unit-f').addEventListener('click',() => setTemperature('F'));
+  $('unit-c').addEventListener('click',() => setTemperature('C'));
+  $('refresh').addEventListener('click',refresh);
+  $('reset').addEventListener('click', () => applyView('texas'));
+  $('sidebar-toggle').addEventListener('click',() => {
+    if (state.expanded) { state.expanded = false; state.sidebar = true; }
+    else state.sidebar = !state.sidebar;
+    layoutMap();
+  });
+  $('expand').addEventListener('click',() => { state.expanded = !state.expanded; layoutMap(); });
+  $('legend-toggle').addEventListener('click',() => {
+    const show = $('legend').hidden;
+    $('legend').hidden = !show;
+    $('legend-toggle').setAttribute('aria-expanded',String(show));
+    put($('legend-toggle'),show ? 'Hide legends' : 'Show legends');
+  });
+  const panel = $('map-panel'), full = $('fullscreen');
+  full.addEventListener('click',async () => {
+    try {
+      if (document.fullscreenElement === panel) await document.exitFullscreen();
+      else if (panel.requestFullscreen) await panel.requestFullscreen();
+      else throw new Error('Fullscreen unavailable');
+    } catch {
+      state.expanded = true; layoutMap();
+      say('Browser full screen is unavailable. The map was expanded on the page instead.');
+    }
+  });
+  document.addEventListener('fullscreenchange',() => {
+    put(full,document.fullscreenElement === panel ? 'Exit full screen' : 'Full screen');
+    requestAnimationFrame(() => state.map?.invalidateSize({pan:false}));
+  });
+  document.addEventListener('visibilitychange',() => {
+    if (document.hidden) for (const task of state.task.values()) task.abort();
+    else { state.map?.invalidateSize({pan:false}); tick(); }
+  });
+}
+function writeCredits() {
+  const addMethod = (...parts) => { const li = node('li'); li.append(...parts); $('method-list').append(li); };
+  addMethod(link(S.iem.name,S.iem.docs),` — primary airport weather data for ${S.iem.network}. The page batches routine and special aviation reports (METAR/SPECI) in one hourly check. `,link('Public-use terms',S.iem.terms),'.');
+  addMethod(link(S.nws.name,S.nws.docs),` — looks up watched stations whose primary report is missing or stale. If no fresh regional reports come from the ${CONFIG.site.area} feed, it also tries ${S.nws.regional.length} regional stations. Backup coverage and raw report availability vary.`);
+  addMethod(link(S.aviation.name,S.aviation.docs),' — not connected. Direct browser requests are not supported; a server relay is not part of this page.');
+  addMethod(`Weather validity uses the station report time, not the time the page downloaded it. Values and raw text ${T.maxReportMinutes} minutes old or older are hidden. Additional map dots require a fresh report; watched locations are retained as map references. Tabs that are hidden pause data checks. Refresh respects cached results and server retry waits.`);
+  addMethod(link(S.imagery.name,S.imagery.docs),` — ${S.imagery.valid}. Imagery credit: MODIS / NASA Earth Observatory. Browser tile caching is used; up-close imagery is enlarged, not higher resolution.`);
+  addMethod(link(S.boundaries.name,S.boundaries.docs),` — ${S.boundaries.valid}. Generalized lines, not a legal boundary reference.`);
+  addMethod(link(S.airports.name,S.airports.base+CONFIG.home.code),' — public names and locations for the watch list. Home location and elevation use the dashboard configuration. Other reporting locations come from the weather feeds.');
+  $('credits').replaceChildren('Data and map credits: ',link(S.iem.name,S.iem.docs),' · ',link(S.nws.name,S.nws.docs),' · ',link(S.imagery.name,S.imagery.docs),' · ',link(S.boundaries.name,S.boundaries.docs),' · ',link('Leaflet',S.leaflet),'.');
+}
+function start() {
+  put($('brand-first'),CONFIG.site.first); put($('brand-last'),CONFIG.site.last); put($('tagline'),CONFIG.site.tag);
+  document.title = `${CONFIG.site.first} ${CONFIG.site.last} · ${CONFIG.site.tag}`;
+  put($('area-title'),CONFIG.site.area); put($('map-title'),`${CONFIG.site.area} airfield map`);
+  $('map').setAttribute('aria-label',`Interactive ${CONFIG.site.area} airfield map`);
+  put($('map-help'),`Select a dot for its report. Zoom in to reveal dots close to ${CONFIG.home.code}.`);
+  put($('station-intro'),`Choose a code to locate it on the map. Report times use ${CONFIG.timeZone}. Wind is in knots.`);
+  $('office-link').href = S.office.url;
+  put($('office-link'),`${S.nws.name} ${S.office.label}`);
+  try {
+    const discussion = new URL(CONFIG.site.discussionUrl);
+    if (discussion.protocol === 'https:') {
+      $('discussion').href = discussion.href;
+      $('discussion').removeAttribute('aria-disabled'); $('discussion').removeAttribute('aria-describedby');
+      $('discussion-note').hidden = true;
+    }
+  } catch { /* Leave the discussion link inactive until its URL is set. */ }
+  createLayerCards(); createStationCards(); wireControls(); writeCredits(); readCache();
+  filterLayers(); renderControls(); setTemperature(state.temp);
+  if (!window.L) showMapError('Leaflet did not load. Check your internet connection and reload. Station watch can still load reports.');
+  tick(); window.setInterval(tick,T.timerSeconds * 1000);
+}
+start();
+</script>
+</body>
+</html>
