@@ -1,0 +1,25 @@
+# Change these deployment placeholders before publishing.
+name = "lack-of-weather"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+run_worker_first = ["/api/*", "/awc/*", "/rap/*"]
+
+[vars]
+# Exact HTTPS origin hosting index.html; no trailing slash or path.
+DISCUSSION_ORIGIN = "https://replace-with-your-published-host.example"
+DISCUSSION_OPEN = "false"
+TURNSTILE_SITE_KEY = ""
+# Add the secrets TURNSTILE_SECRET_KEY and DISCUSSION_RATE_SECRET via Wrangler or the Cloudflare dashboard, not here.
+
+[[d1_databases]]
+binding = "DISCUSSION_DB"
+database_name = "lack-of-weather-discussion"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["37 9 * * *"]
