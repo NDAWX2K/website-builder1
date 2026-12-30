@@ -1,0 +1,1625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEN DOVER | Arizona Weather</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<style>
+:root{color-scheme:dark;--bg:#190b0e;--panel:#2a1117;--line:#58303a;--text:#fff2df;--muted:#c8b6b2;--accent:#f3d58a;--gold:#f7bd79}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+a{color:var(--accent)}
+button,input,select{font:inherit}
+button,select{background:#51212d;border:1px solid #8c4b59;color:var(--text);border-radius:7px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.6;cursor:wait}
+input[type=url]{background:var(--bg);color:var(--text);border:1px solid #946372;border-radius:6px;padding:10px;width:min(520px,100%)}
+input[type=checkbox]{accent-color:var(--accent)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+header{padding:22px max(24px,calc((100vw - 1500px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{font-size:29px;font-weight:850;letter-spacing:2px}
+.brand span{color:var(--accent)}
+.eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.clock{text-align:right;font-variant-numeric:tabular-nums}
+main{max-width:1500px;margin:auto;padding:25px}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
+h1{font-size:clamp(25px,3vw,37px);margin:3px 0;font-weight:650;letter-spacing:-1px}
+p{margin:8px 0;color:var(--muted)}
+.statuses{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.status{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 15px;min-height:80px}
+.status strong{display:block;font-size:12px;letter-spacing:1px;margin-bottom:5px}
+.status span{color:var(--muted);font-size:13px}
+.status[data-state=ok]{border-left:3px solid var(--accent)}
+.status[data-state=error]{border-left:3px solid var(--gold)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 345px;gap:18px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panelhead{padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+h2{font-size:17px;margin:0}
+.pill{font-size:10px;border:1px solid #936174;padding:3px 7px;border-radius:4px;letter-spacing:1px;color:var(--accent)}
+.controls{padding:12px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;font-size:13px}
+.controls label{display:flex;gap:6px;align-items:center}
+#map{height:610px;background:#211316;isolation:isolate}
+.mapnote{padding:12px 18px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.ramp{width:200px;height:8px;border-radius:10px;background:linear-gradient(to right,#6a5bca,#478adc,#50c2c2,#a7d773,#efb551,#e76a4b,#ad3676)}
+.legendlabels{display:flex;justify-content:space-between;width:200px;font-size:10px}
+.station-list{max-height:695px;overflow:auto}
+.station{padding:14px 17px;border-bottom:1px solid var(--line)}
+.station:last-child{border-bottom:0}
+.stationtop{display:flex;justify-content:space-between;gap:12px}
+.stationid{background:none;border:0;padding:0;color:var(--accent);font-weight:750;letter-spacing:1px}
+.stationtemp{font-size:25px;font-weight:650}
+.stationname,.obsdetail{font-size:12px;color:var(--muted)}
+.stationname{max-width:230px}
+.raw{font:11px/1.6 ui-monospace,monospace;color:#d8c7c1;overflow-wrap:anywhere;margin:9px 0 0}
+.flight{font-size:10px;color:var(--gold)}
+.lower{margin-top:18px}
+.discussion{margin:0;padding:22px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.8 ui-monospace,monospace;max-height:580px;overflow:auto;color:#e8d9ca}
+.setup{margin-top:18px;padding:16px 20px}
+.setup summary{cursor:pointer;color:var(--gold);font-weight:600}
+.setup p{font-size:13px;max-width:1000px}
+.setup form{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.setup code{color:var(--text)}
+.footer{padding:22px 0;font-size:12px;color:var(--muted)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#3a1b24;color:var(--text)}
+.leaflet-popup-content{font-size:13px}
+.leaflet-control-attribution{font-size:9px}
+.hidden{display:none!important}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}
+.station-list{display:grid;grid-template-columns:repeat(3,1fr);max-height:480px}
+.station{border-right:1px solid var(--line)}
+#map{height:560px}}
+@media(max-width:600px){main{padding:14px}
+header{padding:16px}
+.clock{font-size:11px}
+.brand{font-size:24px}
+.statuses{grid-template-columns:1fr;gap:7px}
+.status{min-height:0;padding:9px 12px}
+.intro{align-items:flex-start}
+.station-list{grid-template-columns:repeat(2,1fr)}
+#map{height:490px}
+.panelhead{flex-wrap:wrap}
+.controls{gap:10px}
+.eyebrow{font-size:9px}}
+.gust{font-size:12px;margin:5px 0;color:#f4d59f}
+.air-controls{border-top:1px solid var(--line);background:#210d14}
+.air-key{display:inline-block;width:12px;border-top:2px solid;margin-right:3px}
+.base-tiles{filter:brightness(.48) saturate(.22)}
+.map-subnote{color:#c8b6b2;font-size:11px;margin-top:6px}
+.air-disclaimer{padding:9px 18px;border-top:1px solid var(--line);color:#d7c2b7;font-size:11px}
+#flowSpeed{width:65px}
+#pauseFlow{font-size:12px;padding:5px 9px}
+#stations{scrollbar-gutter:stable}
+.panelhead .pill{white-space:nowrap}
+header{background:linear-gradient(110deg,#571927,#210d14 75%);border-bottom-color:#85404e}
+.brand span{color:#f3d58a}
+.radar-controls{border-top:1px solid var(--line);background:#35121c}
+.radar-status{font-size:12px;margin-top:9px;color:var(--accent)}
+.radar-status[data-state=error]{color:#ffb589}
+.radar-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:9px}
+.radar-legend img{width:256px;max-width:100%;height:30px;background:#211316;border-radius:3px}
+.radar-legend span{font-size:11px;color:var(--muted)}
+.forum-body{padding:20px}
+.forum-note{font-size:12px;color:var(--muted)}
+.forum-status{margin:14px 0;font-size:13px;color:var(--accent)}
+.forum-jump{display:inline-block;margin-right:14px;font-size:13px}
+.guest-card{padding:16px;border:1px solid var(--line);border-radius:9px;margin:12px 0}
+.guest-reply{margin-left:22px;background:#210d14}
+.guest-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
+.guest-meta{font-size:11px;color:var(--muted)}
+#guestForm fieldset{border:0;padding:0;min-width:0}
+#guestForm label{display:block;margin:12px 0}
+#guestForm input,#guestForm textarea{display:block;width:100%;padding:10px;background:#190b0e;color:var(--text);border:1px solid #946372;border-radius:6px;font:inherit}
+#guestForm input{max-width:350px}
+.guest-honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.cloud-layer-card{border:1px solid var(--line);padding:16px;border-radius:8px;margin:14px 0}
+.icing-flag,.cloud-caution{color:#ffd984}
+.cloud-caution{border-left:3px solid #ffd984;padding-left:14px}
+.profile-table{width:100%;border-collapse:collapse;font-size:12px}
+.profile-table th,.profile-table td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:left}
+#cloudResult{overflow-x:auto}
+main{max-width:none;width:100%;padding:24px clamp(14px,1.6vw,38px)}
+header{padding:18px clamp(14px,1.6vw,38px)}
+.intro{margin-bottom:16px}
+.status{min-height:68px}
+.map-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 12px}
+.workspace-hint{margin-left:16px;font-size:12px;color:var(--muted)}
+.layout{grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
+.layout.layers-hidden{grid-template-columns:minmax(0,1fr)}
+.layers-panel[hidden]{display:none}
+.map-panel{min-width:0}
+#map{height:clamp(640px,78vh,1100px);height:clamp(640px,78dvh,1100px)}
+.map-panel>.panelhead{min-height:65px}
+.layers-panel{max-height:calc(78vh + 65px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#895564 #210d14}
+.layers-panel>.panelhead{background:#35121c}
+.quick-views{padding:16px}
+.view-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.view-grid button{min-height:40px;font-size:12px;background:#401823}
+.view-grid button:hover{background:#602838}
+.quick-views p{font-size:11px;line-height:1.6;color:var(--muted)}
+.layers-panel .controls{display:flex;flex-direction:column;align-items:stretch;padding:8px 16px 18px;gap:14px;border:0;background:none}
+.layers-panel .controls label{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:30px;line-height:1.4}
+.layers-panel .controls label:has(input[type=checkbox]){justify-content:flex-start}
+.layers-panel input[type=checkbox]{width:17px;height:17px;flex:0 0 auto;cursor:pointer}
+.layers-panel .controls select{width:100%;min-height:40px;max-width:100%;font-size:12px}
+.layers-panel .controls input[type=range]{width:100%!important;min-height:22px;accent-color:var(--gold);cursor:pointer}
+.layers-panel .controls button{min-height:38px}
+.layers-panel .controls .eyebrow{letter-spacing:1px;font-size:9px}
+.layers-panel .air-controls>span:first-child{display:none}
+.station-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));max-height:520px;overflow:auto}
+.station{border-right:1px solid var(--line);padding:14px}
+.stationname{max-width:none}
+.mapnote{padding:15px 20px}
+#satelliteLegend{display:block}
+.lower .forum-body,.discussion{max-width:1600px}
+.map-toolbar button{min-height:40px}
+.station-panel{margin-top:16px}
+@media(min-width:2000px){.layout{grid-template-columns:320px minmax(0,1fr)}
+.layout.layers-hidden{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1250px){.layout{grid-template-columns:260px minmax(0,1fr)}
+.station-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}
+.layers-panel{max-height:460px}
+.layers-panel .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}
+.quick-views .view-grid{grid-template-columns:repeat(4,1fr)}
+.station-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+#map{height:72vh;min-height:540px}
+.workspace-hint{display:none}}
+@media(max-width:600px){main{padding:14px 10px}
+header{padding:14px}
+.intro{flex-wrap:wrap}
+.statuses{grid-template-columns:1fr}
+.status{min-height:0}
+.station-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+.map-panel .pill{display:none}
+.map-toolbar{margin-top:12px}
+.map-toolbar .eyebrow{font-size:10px}
+.layers-panel .controls{grid-template-columns:1fr}
+.layers-panel{max-height:420px}
+#map{height:68vh;min-height:430px}
+.mapnote{padding:12px}
+.station-panel .pill{white-space:normal;font-size:9px}}
+.layers-panel input[type=color]{width:46px;height:30px;padding:2px;border:1px solid var(--line);border-radius:5px;background:var(--bg);cursor:pointer}
+.border-key{display:inline-block;width:22px;height:0;border-top:2px solid;margin-right:6px;vertical-align:middle}
+#borderLegend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:10px 0;font-size:12px}
+.floating-data{display:none}
+.floating-data.leaflet-control{display:block;width:420px;max-width:calc(100vw - 90px);padding:0;border:1px solid #96606b;border-radius:10px;background:#210e16ed;color:var(--text);box-shadow:0 4px 20px #0007;backdrop-filter:blur(8px);font:12px/1.5 system-ui}
+.map-data-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.map-data-head strong{color:var(--gold)}
+.map-data-head button{font-size:11px;padding:4px 8px;min-height:30px}
+.floating-data #mapDataBody{max-height:min(52vh,550px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.floating-data [hidden]{display:none!important}
+.map-data-card{padding:10px 12px;border-bottom:1px solid var(--line)}
+.map-data-card:last-child{border:0}
+.map-data-card h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--accent)}
+.map-data-card .radar-status{margin:0 0 6px;font-size:11px}
+.map-data-card p,.map-data-card .forum-note{font-size:10px;margin:6px 0}
+.map-data-card .air-disclaimer{padding:0;border:0;font-size:10px}
+.map-data-card .legend{gap:8px}
+.map-data-card #borderLegend{margin:0;font-size:10px}
+.map-data-card #fieldNote,.map-data-card #motionStatus{font-size:10px;margin-top:5px}
+.map-data-card .radar-legend{flex-wrap:nowrap;align-items:center}
+.map-data-card #satelliteLegend{height:auto!important;width:100%!important}
+.cloud-map-ramp{height:10px;background:linear-gradient(90deg,transparent,#dceaf5);border:1px solid #795862;border-radius:3px}
+.cloud-map-ticks{display:flex;justify-content:space-between;font-size:10px}
+.icing-swatch{display:inline-block;width:12px;height:12px;background:#ffb441;vertical-align:middle;margin-right:5px}
+.view-grid button[aria-pressed=true]{background:#f3d58a;color:#260f16;border-color:#f3d58a;font-weight:700}
+.floating-data.is-minimized{width:240px}
+@media(max-width:600px){.floating-data.leaflet-control{width:300px;max-width:calc(100vw - 64px)}
+.floating-data #mapDataBody{max-height:34vh}
+.map-data-card{padding:8px 10px}
+.map-data-head{padding:6px 10px}
+.quick-views .view-grid{grid-template-columns:repeat(2,1fr)}}
+.weather-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.weather-details>.lower{margin-top:0;min-width:0;overflow:hidden}
+.weather-details .panelhead{gap:16px;flex-wrap:wrap}
+.weather-details .forum-body,.weather-details .discussion{width:100%;max-width:none;box-sizing:border-box}
+.weather-details .discussion{font:15px/1.7 system-ui,sans-serif;white-space:normal;max-height:850px;height:72vh;overflow:auto;padding:20px 24px;scrollbar-gutter:stable}
+.discussion p{margin:0 0 1.1em}
+.discussion .afd-section{color:var(--gold)}
+.discussion.afd-raw,.discussion .afd-table{white-space:pre-wrap;font:13px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}
+.discussion .afd-table{margin:0 0 1.1em}
+.afd-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 20px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.afd-toolbar button{font-size:12px}
+#cloudInspector .forum-body{font-size:14px;line-height:1.65}
+#cloudInspector .profile-table{font-size:13px}
+#cloudInspector .profile-table th{color:var(--gold)}
+@media(max-width:1199px){.weather-details{grid-template-columns:minmax(0,1fr)}
+.weather-details .discussion{height:auto;max-height:640px}}
+@media(max-width:600px){.weather-details .discussion{padding:16px;font-size:14px}
+#cloudInspector .forum-body{padding:16px}
+.profile-table{min-width:480px}}
+.alerts-workspace{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px}
+.alerts-workspace>.panel{min-width:0}
+.alerts-workspace .panelhead{flex-wrap:wrap;gap:12px}
+.alerts-workspace .forum-body{max-width:none}
+.alert-list{max-height:520px;overflow:auto;scrollbar-gutter:stable}
+.alert-card{padding:14px;border:1px solid var(--line);border-left:4px solid #cc9aff;border-radius:8px;margin:10px 0}
+.alert-card.warning{border-left-color:#ff626c}
+.alert-card.watch{border-left-color:#ffd166}
+.alert-card.advisory{border-left-color:#73d9fa}
+.alert-card summary{font-weight:700;cursor:pointer}
+.home-panel,.home-station{border:2px solid var(--gold)!important}
+.home-current{font-size:22px;font-weight:700;color:var(--gold)}
+.leaflet-popup-content .alert-card{max-height:380px;overflow:auto;color:#24131b;background:#fff}
+.leaflet-popup-content .alert-card .forum-note{color:#51404a}
+@media(max-width:1100px){.alerts-workspace{grid-template-columns:minmax(0,1fr)}}
+.glm-age-legend{display:flex;gap:8px 14px;flex-wrap:wrap;font-size:12px;font-weight:700}
+.history-bar{padding:14px 18px;background:#2c111b;border-bottom:1px solid #805064;color:#f5dfa8}
+.history-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.history-row strong{font-size:11px;letter-spacing:1px;background:#581e2d;border-radius:6px;padding:8px}
+.history-row label{font-size:12px;display:flex;align-items:center;gap:6px}
+.history-row button,.history-row select{min-height:36px;font-size:12px}
+.history-row #historyTime{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px}
+.history-bar input[type=range]{width:100%;margin:12px 0 4px;accent-color:#f3d58a}
+.history-bar p{font-size:11px;line-height:1.55;margin:6px 0;color:#dac3c9}
+.history-bar summary{cursor:pointer;font-size:11px;color:#f3d58a}
+.history-bar button:disabled{opacity:.55}
+.history-bar select{background:#361620;color:#f5dfa8;border:1px solid #805064;border-radius:5px;padding:5px}
+@media(max-width:600px){.history-row #historyTime{width:100%;margin:5px 0}
+.history-bar{padding:12px}
+.history-row label{flex:1}}
+#aviationPanel{margin-top:18px}
+.aviation-card{padding:10px 0;font-size:12px;line-height:1.6}
+.aviation-card p{margin:7px 0}
+.aviation-card small{display:block;color:#806c55}
+.aviation-raw{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,monospace;max-height:360px;overflow:auto}
+#aviationList{max-height:650px;overflow:auto}
+#aviationList summary{padding:10px;cursor:pointer}
+#aviationList .aviation-card small{color:var(--muted)}
+.alert-type-filters{display:flex;flex-direction:column;gap:9px;max-height:240px;overflow:auto}
+.alert-type-filters label{align-items:center;font-size:12px}
+.alert-filter-actions{display:flex;gap:5px;flex-wrap:wrap}
+.alert-filter-actions button{font-size:11px;padding:6px 8px;flex:1}
+.alert-card.map-hidden summary:after{content:' · map hidden';font-size:11px;font-weight:400;color:#bbadb7}
+.leaflet-popup .alert-card.map-hidden summary:after{color:#64546c}
+.alert-type-filters input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.map-size-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.map-panel.map-expanded #map{height:90vh;height:90dvh;min-height:680px}
+.map-panel:fullscreen{width:100vw;height:100vh;display:flex;flex-direction:column;overflow:auto;background:#210e16}
+.map-panel:fullscreen #map{flex:1;min-height:200px;height:auto}
+.map-panel:fullscreen .history-bar{padding:6px 12px}
+.base-tiles{filter:brightness(.85) saturate(.85)!important}
+@media(max-width:650px){.map-panel.map-expanded #map{min-height:450px}
+.map-size-buttons button{font-size:11px}}
+.layers-panel{max-height:calc(90dvh - 24px);background:#240f17}
+.layers-panel>.panelhead{padding:15px 16px}
+.layers-panel .quick-views{padding:14px 14px 10px}
+.compact-views{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.compact-views button{min-height:34px}
+.more-views-label{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:11px}
+.more-views-label select{min-width:0;flex:1;min-height:34px;font-size:11px}
+.overlay-browser{padding:10px 12px 16px}
+.layer-search-label{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+#layerSearch{width:100%;min-height:38px;background:#180d13;border:1px solid #75515c;border-radius:7px;color:var(--text);padding:8px 10px}
+.layer-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:10px 0}
+.layer-tabs button{font-size:11px;min-height:35px;padding:6px;border:1px solid transparent;background:transparent;color:var(--muted)}
+.layer-tabs button[aria-selected=true]{background:#5e2535;border-color:#ad657b;color:#fff}
+.layers-panel [hidden],.active-layer-strip [hidden]{display:none!important}
+.layer-search-status{font-size:11px;color:var(--muted);margin:0 0 10px}
+.overlay-card{background:#301620;border:1px solid #593440;border-radius:9px;margin-bottom:9px;overflow:hidden}
+.overlay-card.is-active{border-color:#9d6577}
+.overlay-card-head{padding:11px 12px 7px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.overlay-card-head h3{font-size:13px;line-height:1.3;margin:0;color:#fff}
+.overlay-card-head p{font-size:10px;color:var(--muted);margin:3px 0 0}
+.layer-state{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#bea8b1}
+.is-active .layer-state{color:#98f0d5}
+.layer-primary{display:grid;gap:8px;padding:5px 12px 11px}
+.layer-primary label{font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:1.4;min-height:24px}
+.layer-primary select{max-width:100%;width:100%;font-size:11px;min-height:34px}
+.layer-primary label:has(select){display:flex;flex-direction:column;align-items:stretch}
+.switch-label input[type=checkbox]{appearance:none;order:2;width:30px;height:18px;border-radius:12px;border:1px solid #927180;background:#4b343e;position:relative;flex:0 0 30px;cursor:pointer;margin:0}
+.switch-label input[type=checkbox]:before{content:'';position:absolute;width:12px;height:12px;border-radius:50%;background:#ddd0d5;left:2px;top:2px;transition:transform .12s}
+.switch-label input[type=checkbox]:checked{background:#80dcc1;border-color:#80dcc1}
+.switch-label input[type=checkbox]:checked:before{background:#1c3030;transform:translateX(12px)}
+.switch-label input:focus-visible{outline:2px solid #f3d58a;outline-offset:3px}
+.switch-label input:disabled{opacity:.5;cursor:default}
+.layer-options{border-top:1px solid #593440}
+.layer-options>summary{padding:7px 12px;font-size:10px;color:#ddbdc9;cursor:pointer}
+.layer-options[open]{background:#240f18}
+.layer-options>.controls{display:flex;flex-direction:column;padding:10px 12px 12px;gap:11px}
+.layer-options .controls label{font-size:11px;min-height:22px}
+.layer-options .controls button,.layer-options .controls select{min-height:32px;font-size:11px}
+.active-layer-strip{padding:9px 14px;background:#25111ae8;border-bottom:1px solid #593440}
+.active-layer-title{display:flex;gap:8px;align-items:center;font-size:10px;color:var(--muted);margin-bottom:5px}
+.active-layer-title strong{color:var(--text);font-weight:500}
+#activeLayerChips{display:flex;flex-wrap:wrap;gap:5px}
+#activeLayerChips button{min-height:26px;padding:3px 8px;font-size:10px;border-radius:20px;background:#462131;border-color:#8b5369;color:#f8e8ee}
+#activeLayerChips button span{margin-left:7px;color:#f3d58a}
+#activeLayerEmpty{font-size:11px;margin:2px 0;color:var(--muted)}
+.rap-field-options{display:grid;gap:6px}
+@media(max-width:900px){.layers-panel{max-height:none}
+.layer-page,#layerSearchResults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:430px;overflow:auto}
+.overlay-card{margin:0}
+.compact-views{grid-template-columns:repeat(4,minmax(0,1fr))}
+.overlay-browser{padding-top:0}}
+@media(max-width:550px){.compact-views{grid-template-columns:repeat(2,minmax(0,1fr))}
+.layer-page,#layerSearchResults{grid-template-columns:1fr;max-height:340px}
+.active-layer-strip{padding:8px 10px}}
+.home-limits{margin:18px 0;padding:16px;border:1px solid #7d4d60;border-radius:10px;background:#25121b}
+.home-limits h3{margin:0 0 8px}
+.limit-hit{border-left:3px solid #f3bf79;padding:9px 12px;margin:8px 0;background:#493020}
+.limit-hit strong{font-size:12px}
+.limit-hit p{font-size:11px;margin:4px 0 0}
+.limit-unknown{color:#e5c197;font-size:11px}
+.station-panel,.lower{content-visibility:auto;contain-intrinsic-size:auto 420px}
+.fact-body{padding:18px 20px;display:flex;justify-content:space-between;gap:24px}
+.fact-body h3{margin:4px 0;font-size:16px}
+.fact-side{text-align:right;flex:0 0 auto;max-width:300px}
+@media(max-width:700px){.fact-body{display:block}
+.fact-side{text-align:left}}
+
+</style>
+</head>
+<body>
+<header><div><div class="brand">BEN<span></span></div><div class="eyebrow">DOVER</div></div><div class="clock"><div id="clock">Arizona · local time</div></div>
+</header>
+<main>
+<div class="intro"><div><div class="eyebrow">Arizona</div></div><div><button id="refresh">Refresh data</button></div></div>
+<div aria-live="polite" class="statuses"><div class="status" id="obsStatus"><strong>01 / SURFACE OBSERVATIONS</strong><span>Loading METARs…</span></div><div class="status" id="modelStatus"><strong>02 / NOAA RRFS 3 KM</strong><span>Loading model samples…</span></div><div class="status" id="afdStatus"><strong>03 / NATIONAL WEATHER SERVICE</strong><span>Loading forecast discussion…</span></div></div>
+<div class="map-toolbar"><div><span class="eyebrow">Map workspace</span><span class="workspace-hint">Scroll to zoom · drag to explore · click for all active-layer readings</span></div><button aria-controls="layerPanel" aria-expanded="true" id="toggleLayers" type="button">Hide layer controls</button></div>
+<div class="layout" id="weatherWorkspace">
+<aside aria-labelledby="layersTitle" class="panel layers-panel" id="layerPanel">
+<div class="panelhead"><div><div class="eyebrow">Map controls</div><h2 id="layersTitle">Overlays</h2></div></div><div class="quick-views"><span class="eyebrow">Quick views</span><div class="view-grid compact-views"><button aria-pressed="true" data-quick-view="surface" type="button">Surface</button><button aria-pressed="false" data-quick-view="upper500" type="button">500 mb</button><button aria-pressed="false" data-quick-view="radar" type="button">Radar</button><button aria-pressed="false" data-quick-view="ir" type="button">Clean LWIR</button></div><label class="more-views-label">More views<select id="moreQuickViews"><option value>Choose a view…</option><option value="rapir">500 mb + IR</option><option value="temperature">Temperature</option><option value="wind">Wind</option><option value="upper">700 mb wind</option><option value="gusts">Gusts</option><option value="vis">True Color</option><option value="wv">Mid-level WV</option><option value="clouds">Cloud cover</option><option value="icing">Icing composite</option><option value="radarlightning">Radar + GLM</option><option value="lightning">GLM lightning</option><option value="storm">Radar + IR</option></select></label></div><div class="overlay-browser"><label class="layer-search-label" for="layerSearch">Find a layer</label><input autocomplete="off" id="layerSearch" placeholder="Search radar, wind, clouds…" type="search"><div aria-label="Overlay categories" class="layer-tabs" role="tablist"><button aria-controls="layerPage-weather" aria-selected="true" data-layer-tab="weather" id="layerTab-weather" role="tab" type="button">Weather</button><button aria-controls="layerPage-alerts" aria-selected="false" data-layer-tab="alerts" id="layerTab-alerts" role="tab" tabindex="-1" type="button">Alerts</button><button aria-controls="layerPage-map" aria-selected="false" data-layer-tab="map" id="layerTab-map" role="tab" tabindex="-1" type="button">Map</button></div><p class="layer-search-status" hidden id="layerSearchStatus" role="status"></p><div hidden id="layerSearchResults"></div><div aria-labelledby="layerTab-weather" class="layer-page" id="layerPage-weather" role="tabpanel">
+<article class="overlay-card" data-category="weather" data-layer-card="surface">
+<div class="overlay-card-head"><div><h3>Surface</h3><p>Temperature, wind &amp; stations</p></div><span aria-label="Surface status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input checked id="obsToggle" role="switch" type="checkbox"> Airports / METARs</label><label class="switch-label"><input checked id="tempToggle" role="switch" type="checkbox"> Shading</label><label class="switch-label"><input checked id="windToggle" role="switch" type="checkbox"> Animated wind</label></div>
+<details class="layer-options" data-layer-group="surface"><summary aria-label="Surface options">Options</summary>
+<div class="controls"><label>Field <select id="shadeMode"><option value="temperature">Temperature</option><option value="gust">Model gusts</option></select></label><button aria-pressed="false" id="pauseFlow">Pause wind</button><label>Flow speed <input aria-label="Wind animation speed" id="flowSpeed" max="8" min="1" type="range" value="3"></label><label><input checked id="blendToggle" type="checkbox"> Adjust with observations</label><label>Units <select id="units"><option selected value="C">°C</option><option value="F">°F</option></select></label><label>Opacity <input aria-label="Temperature overlay opacity" id="opacity" max="80" min="10" style="width:85px" type="range" value="45"></label></div>
+</details>
+</article>
+<article class="overlay-card" data-category="weather" data-layer-card="radar">
+<div class="overlay-card-head"><div><h3>Composite radar</h3><p>Observed NEXRAD echoes</p></div><span aria-label="Composite radar status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input id="radarToggle" role="switch" type="checkbox"> Composite radar</label></div>
+<details class="layer-options" data-layer-group="radar"><summary aria-label="Composite radar options">Options</summary>
+<div class="controls radar-controls"><label>Radar opacity <input aria-label="Radar overlay opacity" id="radarOpacity" max="100" min="10" style="width:100px" type="range" value="75"></label><button id="refreshRadar">Refresh radar</button><span class="eyebrow">NEXRAD mosaic · observed reflectivity</span></div>
+</details>
+</article>
+<article class="overlay-card" data-category="weather" data-layer-card="satellite">
+<div class="overlay-card-head"><div><h3>Satellite</h3><p>GOES imagery</p></div><span aria-label="Satellite status" class="layer-state"></span></div>
+<div class="layer-primary"><label>Satellite <select id="satelliteMode"><option value="off">Off</option><option value="ir">Clean LW IR — Enhanced</option><option value="vis">VIS — True Color</option><option value="wv">Mid-level WV — Enhanced</option></select></label></div>
+<details class="layer-options" data-layer-group="satellite"><summary aria-label="Satellite options">Options</summary>
+<div class="controls satellite-controls"><label>Satellite opacity <input aria-label="Satellite opacity" id="satelliteOpacity" max="100" min="10" type="range" value="65"></label><button id="satelliteRefresh">Refresh satellite</button><span class="eyebrow">NOAA GOES · observed imagery</span></div>
+</details>
+</article>
+<article class="overlay-card" data-category="weather" data-layer-card="upper">
+<div class="overlay-card-head"><div><h3>700 mb wind</h3><p>Animated model flow</p></div><span aria-label="700 mb wind status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input id="wind700Toggle" role="switch" type="checkbox"> Animated 700 mb wind</label></div>
+<details class="layer-options"><summary aria-label="700 mb wind options">Options</summary>
+<div class="controls"><button aria-pressed="false" id="pause700" type="button">Pause 700 mb</button><label>Flow speed <input aria-label="700 mb animation speed" id="speed700" max="8" min="1" type="range" value="3"></label><button id="refresh700" type="button">Load / refresh 700 mb</button><p class="forum-note" id="wind700ControlStatus" role="status">Off · loads only when selected.</p></div>
+</details>
+</article>
+<article class="overlay-card" data-category="weather" data-layer-card="rap">
+<div class="overlay-card-head"><div><h3>500 mb</h3><p>Height contours &amp; wind barbs</p></div><span aria-label="500 mb status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input id="upper500Toggle" role="switch" type="checkbox"> Show 500 mb</label></div>
+<details class="layer-options"><summary aria-label="500 mb options">Options</summary>
+<div class="controls"><div class="rap-field-options"><label><input checked id="upper500Height" type="checkbox"> Height contours</label><label><input checked id="upper500Wind" type="checkbox"> Wind barbs</label></div><p class="forum-note">Red lines · click the map for temperature, height and wind.</p><label>Opacity <input aria-label="500 mb analysis opacity" id="upper500Opacity" max="100" min="20" type="range" value="90"></label><button id="refreshRap500" type="button">Refresh 500 mb</button><p class="forum-note" id="upper500ControlStatus">Off · downloads only when selected.</p></div>
+</details>
+</article>
+<article class="overlay-card" data-category="weather" data-layer-card="clouds">
+<div class="overlay-card-head"><div><h3>Clouds &amp; icing</h3><p>Model cloud estimates</p></div><span aria-label="Clouds &amp; icing status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input id="cloudToggle" role="switch" type="checkbox"> Model clouds</label></div>
+<details class="layer-options" data-layer-group="clouds"><summary aria-label="Clouds &amp; icing options">Options</summary>
+<div class="controls cloud-controls"><label>Cloud layer <select id="cloudMode"><option value="total">Total cover</option><option value="low">Low cover</option><option value="mid">Middle cover</option><option value="high">High cover</option><option value="icing">Composite potential icing</option></select></label><p class="forum-note">Icing composite: 1000–200 hPa sampled column. Click the amber shading for estimated heights in ft AGL.</p><label>Cloud opacity <input aria-label="Cloud opacity" id="cloudOpacity" max="80" min="10" type="range" value="35"></label><button id="cloudMapRefresh" type="button">Load / refresh clouds</button><p class="forum-note" id="cloudControlStatus" role="status">Cloud overlay off · select a layer to load it.</p><a href="#cloudInspector">Cloud profile ↓</a></div>
+</details>
+</article>
+<article class="overlay-card" data-category="weather" data-layer-card="lightning">
+<div class="overlay-card-head"><div><h3>Lightning</h3><p>GOES GLM flashes</p></div><span aria-label="Lightning status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input id="glmToggle" role="switch" type="checkbox"> GOES GLM flash markers</label></div>
+<details class="layer-options"><summary aria-label="Lightning options">Options</summary>
+<div class="controls"><label>Opacity <input aria-label="GLM overlay opacity" id="glmOpacity" max="100" min="20" type="range" value="90"></label><label>Marker size <input aria-label="GLM flash marker size" id="glmSize" max="7" min="2" type="range" value="4"></label><button id="refreshGlm" type="button">Load / refresh GLM</button><p class="forum-note" id="glmControlStatus" role="status">Off · loads only when selected.</p></div>
+</details>
+</article></div><div aria-labelledby="layerTab-alerts" class="layer-page" hidden id="layerPage-alerts" role="tabpanel">
+<article class="overlay-card" data-category="alerts" data-layer-card="nws">
+<div class="overlay-card-head"><div><h3>Weather alerts</h3><p>Warnings, watches &amp; advisories</p></div><span aria-label="Weather alerts status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input checked id="alertsToggle" role="switch" type="checkbox"> Warning / watch / advisory areas</label></div>
+<details class="layer-options"><summary aria-label="Weather alerts options">Options</summary>
+<div class="controls"><p class="forum-note">Red solid: warnings · gold dashed: watches · cyan dotted: advisories · purple dash-dot: other alerts. Some alerts use affected zones.</p><div class="alert-filter-actions"><button id="alertsShowAll" type="button">Show all</button><button id="alertsHideAll" type="button">Hide all</button><button id="alertsDefaultFilters" type="button">Reset defaults</button></div><div aria-label="NWS alert types" class="alert-type-filters" id="alertTypeFilters"></div><p class="forum-note" id="alertFilterNote" role="status">All alert types start on.</p><a href="#alertsPanel">Individual alert switches &amp; discussions ↓</a></div>
+</details>
+</article>
+<article class="overlay-card" data-category="alerts" data-layer-card="aviation">
+<div class="overlay-card-head"><div><h3>Aviation hazards</h3><p>AWC SIGMETs</p></div><span aria-label="Aviation hazards status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input id="sigmetToggle" role="switch" type="checkbox">SIGMETs · domestic &amp; international</label></div>
+<details class="layer-options"><summary aria-label="Aviation hazards options">Options</summary>
+<div class="controls"><p class="forum-note">Solid red/orange: SIGMETs.</p><p class="forum-note" id="aviationMapStatus" role="status">Off · enable SIGMETs to load.</p><a href="#aviationPanel">Read aviation advisories ↓</a></div>
+</details>
+</article></div><div aria-labelledby="layerTab-map" class="layer-page" hidden id="layerPage-map" role="tabpanel">
+<article class="overlay-card" data-category="map" data-layer-card="airspace">
+<div class="overlay-card-head"><div><h3>FAA airspace</h3><p>Controlled &amp; special-use areas</p></div><span aria-label="FAA airspace status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input checked id="classToggle" role="switch" type="checkbox"><span class="air-key" style="color:#69b8ff"></span> B / C / D</label><label class="switch-label"><input id="classEToggle" role="switch" type="checkbox"><span class="air-key" style="color:#c396d8"></span> E</label><label class="switch-label"><input checked id="suaToggle" role="switch" type="checkbox"><span class="air-key" style="color:#ffd984"></span> Restricted / MOA / SUA</label><label class="switch-label"><input checked id="sfraToggle" role="switch" type="checkbox"><span class="air-key" style="color:#72d4be"></span> Special rules</label></div>
+<details class="layer-options" data-layer-group="airspace"><summary aria-label="FAA airspace options">Options</summary>
+<div class="controls air-controls"><span>Airspace</span><button id="retryAir">Reload airspace</button></div>
+</details>
+</article>
+<article class="overlay-card" data-category="map" data-layer-card="rings">
+<div class="overlay-card-head"><div><h3>KLUF range rings</h3><p>5 / 10 / 25 / 35 nautical miles</p></div><span aria-label="KLUF range rings status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input checked id="ringsToggle" role="switch" type="checkbox"> Show range rings</label></div>
+<details class="layer-options"><summary aria-label="KLUF range rings options">Options</summary>
+<div class="controls"><button id="fitRings" type="button">View all rings</button><p class="forum-note">Distances from KLUF · nautical miles</p></div>
+</details>
+</article>
+<article class="overlay-card" data-category="map" data-layer-card="borders">
+<div class="overlay-card-head"><div><h3>Borders</h3><p>State &amp; country outlines</p></div><span aria-label="Borders status" class="layer-state"></span></div>
+<div class="layer-primary"><label class="switch-label"><input checked id="stateBorderToggle" role="switch" type="checkbox"> States / provinces</label><label class="switch-label"><input checked id="countryBorderToggle" role="switch" type="checkbox"> Country borders</label></div>
+<details class="layer-options" data-layer-group="borders"><summary aria-label="Borders options">Options</summary>
+<div class="controls"><label>State line color <input aria-label="State border color" id="stateBorderColor" type="color" value="#7de9ff"></label><label>Country line color <input aria-label="Country border color" id="countryBorderColor" type="color" value="#ffdc75"></label><label>Line thickness <input aria-label="Border line thickness" id="borderWidth" max="4" min="1" step="0.5" type="range" value="1.5"></label></div>
+</details>
+</article></div></div>
+</aside>
+<section class="panel map-panel">
+<div class="panelhead"><h2>Arizona weather map</h2><span class="pill" id="fieldMode">ESTIMATED SURFACE FIELD</span><div class="map-size-buttons"><button aria-pressed="false" id="expandMap" type="button">Expand map</button><button id="fullscreenMap" type="button">Full screen</button><button id="resetMap">Reset view</button></div></div>
+<section aria-label="Active weather overlays" class="active-layer-strip"><div class="active-layer-title"><strong>On the map</strong><span id="activeLayerCount"></span></div><div id="activeLayerChips"></div><p hidden id="activeLayerEmpty">No weather overlays selected.</p>
+</section>
+<section aria-label="Weather playback" class="history-bar"><div class="history-row"><strong id="historyMode">LIVE</strong><button id="historyPlay" type="button">▶ Play history</button><button aria-label="Previous weather frame" id="historyPrev" type="button">‹</button><button aria-label="Next weather frame" id="historyNext" type="button">›</button><label>Window <select id="historyWindow"><option value="2">2 hours</option><option selected value="6">6 hours</option><option value="12">12 hours</option></select></label><label>Step <select id="historyStep"><option value="10">10 minutes</option><option selected value="15">15 minutes</option><option value="30">30 minutes</option></select></label><label>Speed <select id="historySpeed"><option>Normal</option><option>Fast</option><option>Slow</option></select></label><button id="historyLive" type="button">Return to Live</button><span id="historyTime">Latest available data</span></div><input aria-label="Weather frame" id="historySlider" max="24" min="0" type="range" value="24"><p id="historyStatus" role="status">Choose your overlays, then play. Only enabled overlays load, one frame at a time. Hourly model fields repeat between valid hours.</p>
+<details><summary>Frame timestamps and availability</summary><div id="historyFrames"></div>
+</details>
+</section><div aria-label="Interactive Arizona weather map" id="map" role="region"></div><div class="mapnote floating-data is-minimized" id="mapDataPanel"><div class="map-data-head"><strong id="activeViewLabel">Surface</strong><button aria-controls="mapDataBody" aria-expanded="false" id="toggleMapData" title="Show or minimize map legends and data" type="button">Show legends</button></div><div hidden id="mapDataBody">
+<section class="map-data-card" hidden id="aviationDataCard"><h3>Aviation hazards</h3><p><span style="color:#ff6577">━ SIGMET</span> · <span style="color:#67d8ff">┄ Icing / freezing</span> · <span style="color:#ffd166">┄ Turbulence</span> · <span style="color:#db9fff">┄ IFR / obscuration</span> · <span style="color:#8ce4b8">┄ Wind</span></p><p id="aviationForecast"></p><p id="aviationLegendStatus"></p>
+</section>
+<section class="map-data-card" id="surfaceDataCard"><h3>Surface fields</h3><div class="legend" id="temperatureScale"><span id="legendTitle">2 m temperature</span><div><div class="ramp"></div><div class="legendlabels" id="legendlabels"></div></div></div><div id="motionStatus">Animated 10 m wind</div><div id="fieldNote">Waiting for model data. No estimated field is shown until data are available.</div>
+</section>
+<section class="map-data-card" id="radarDataCard"><h3>Composite radar</h3><div class="radar-status" id="radarStatus" role="status">Loading composite radar…</div><div class="radar-legend" id="radarLegend"><img alt="NEXRAD reflectivity in dBZ, high values at top" loading="lazy" src="https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/n0q_ramp.png" style="width:30px;height:256px;max-width:none"></div>
+</section>
+<section class="map-data-card" id="satelliteDataCard"><h3>Satellite</h3><div class="radar-status" id="satelliteStatus" role="status">Choose a satellite channel.</div><div hidden id="satelliteLegendWrap"><img alt="Satellite color scale" decoding="async" id="satelliteLegend" loading="lazy" style="max-width:100%;max-height:180px;object-fit:contain"><p class="forum-note" hidden id="irScaleNote"></p></div>
+</section>
+<section class="map-data-card" id="cloudDataCard"><h3>Model cloud estimates</h3><div id="cloudMapLegend"><div class="cloud-map-ramp"></div><div class="cloud-map-ticks"><span>0% cover</span><span>100% cover</span></div></div><div hidden id="icingMapLegend"><span class="icing-swatch"></span> Potential icing: cloud and moisture at 0 to −22°C. Click for estimated ft AGL. No flag does not rule out icing.</div><div class="radar-status" id="cloudStatus" role="status">Loading HRRR clouds…</div>
+</section>
+<section class="map-data-card" hidden id="wind700DataCard"><h3>700 mb wind · model</h3><div style="height:12px;background:linear-gradient(90deg,#70d6ff,#85edbe,#f9df79,#ff965e,#df79ed)"></div><div style="display:flex;justify-content:space-between"><span>0</span><span>20</span><span>40</span><span>60</span><span>80+ kt</span></div><p id="wind700Status" role="status">Choose 700 mb wind to load.</p>
+</section>
+<section class="map-data-card" id="alertsDataCard"><h3>Alert areas</h3><p>Red solid: warning · gold dashed: watch · cyan dotted: advisory · purple dash-dot: other</p><p id="alertMapStatus" role="status">Loading alerts…</p>
+</section>
+<section class="map-data-card" hidden id="glmDataCard"><h3>GOES GLM flash markers</h3><p id="glmStatus" role="status"></p><div class="glm-age-legend"><span style="color:#ffb454">✚ 0–5 min</span><span style="color:#ee84ce">✚ 5–10 min</span><span style="color:#9181ef">✚ 10–15 min</span></div>
+</section>
+<section class="map-data-card" id="stationDataCard"><h3>Airport observations</h3><div class="map-subnote" id="mapStatus">Airport locations remain plotted when a report is unavailable.</div>
+</section>
+<section class="map-data-card" id="airDataCard"><h3>Airspace</h3><div aria-live="polite" class="air-disclaimer" id="airStatus">Loading FAA boundaries…</div>
+</section>
+<section class="map-data-card" id="borderDataCard"><h3>Map borders</h3><div id="borderLegend"><span><i class="border-key" id="stateBorderKey" style="color:#7de9ff"></i>States / provinces</span><span><i class="border-key" id="countryBorderKey" style="color:#ffdc75;border-top-width:3px"></i>Country borders</span></div>
+</section></div></div>
+</section>
+</div>
+<section aria-labelledby="factTitle" class="panel lower fact-panel" id="dailyFact">
+<div class="panelhead"><div><div class="eyebrow">A little weather wonder</div><h2 id="factTitle">Daily Weather Fact</h2></div><span class="pill" id="factDate"></span></div><div class="fact-body"><div><div class="eyebrow" id="factTopic"></div><h3 id="factHead"></h3><p id="factText"></p></div><div class="fact-side"><a id="factLink" rel="noopener" target="_blank"></a><p class="forum-note">20 facts in rotation · New daily at midnight, local time</p></div></div>
+</section>
+<section class="panel station-panel lower">
+<div class="panelhead"><h2>Station watch</h2><span class="pill">10 AIRFIELDS · SELECT A STATION TO LOCATE IT</span></div><div class="station-list" id="stations"></div>
+</section>
+<div class="alerts-workspace">
+<section class="panel lower" id="alertsPanel">
+<div class="panelhead"><div><div class="eyebrow">National Weather Service · Arizona</div><h2>Warnings, watches &amp; advisories</h2></div><button id="refreshAlerts" type="button">Refresh alerts</button></div><div class="forum-body"><p id="alertStatus" role="status">Connecting…</p><p class="forum-note">Expand an alert for its map switch, official description and recommended actions. Hidden areas still have bulletin text here. Updates every five minutes.</p><div class="alert-list" id="alertList"></div></div>
+</section>
+<section class="panel lower home-panel" id="homeWatch">
+<div class="panelhead"><div><div class="eyebrow">Luke Air Force Base · KLUF</div><h2>KLUF weather watch &amp; limits</h2></div><button id="focusHome" type="button">Locate KLUF</button></div><div class="forum-body"><div id="homeObservation"></div>
+<section aria-labelledby="homeLimitsTitle" class="home-limits"><h3 id="homeLimitsTitle">Limits I watch</h3><p class="forum-note">Personal comparison limits. These are not issued watches, warnings or advisories.</p><p class="forum-note" id="homeLimitsTime"></p><div aria-live="polite" id="homeLimitChecks"></div>
+</section><h3>Alerts affecting KLUF</h3><p class="forum-note" id="homeAlertStatus" role="status"></p><div class="alert-list" id="homeAlertList"></div><p class="forum-note">Public alerts for the airport point. This panel does not include locally issued weather warnings or operational advisories.</p></div>
+</section></div>
+<section class="panel lower" id="aviationPanel">
+<div class="panelhead"><div><div class="eyebrow">NOAA Aviation Weather Center</div><h2>SIGMETs</h2></div><button id="refreshAviation" type="button">Refresh aviation alerts</button></div><div class="forum-body"><p id="aviationStatus" role="status">Aviation overlays off · enable them in Weather layers.</p><p class="forum-note">Areas intersecting the current map view. Click an outline or expand a product for details. Refreshes every five minutes; expired products are removed.</p><div class="alert-list" id="aviationList"></div><p class="forum-note"><a href="https://aviationweather.gov/sigmet/" rel="noopener" target="_blank">Open AWC SIGMETs</a> · <a href="https://aviationweather.gov/gairmet/" rel="noopener" target="_blank">Open AWC G-AIRMETs</a>. Recorded snapshots participate in playback; no aviation history is available before this page session.</p></div>
+</section>
+<div class="weather-details">
+<section class="panel lower" id="discussionPanel">
+<div class="panelhead"><div><div class="eyebrow">NATIONAL WEATHER SERVICE</div><h2>Area Forecast Discussion</h2></div><a href="https://www.weather.gov/" rel="noopener" target="_blank">Read the official page ↗</a></div><div class="afd-toolbar"><span>Latest forecast discussion</span><button aria-pressed="false" id="afdFormat" type="button">Show original formatting</button></div><div aria-label="Forecast discussion" class="discussion" id="discussion" role="region" tabindex="0">Connecting…</div>
+</section>
+<section class="panel lower" id="cloudInspector">
+<div class="panelhead"><div><div class="eyebrow">NOAA RRFS 3 KM · experimental estimates</div><h2>Cloud structure &amp; potential icing</h2></div><button id="cloudRefresh">Load / refresh profile</button></div><div class="forum-body"><p>White map shading shows modeled cloud fraction. Select <strong>Icing composite</strong> to combine potential cloud/moisture overlap at <strong>0 to −22°C</strong> across the sampled pressure levels. Click the amber map shading for estimated height bands in <strong>feet AGL</strong>. Below-model-ground samples are excluded.</p><label>Inspect airport <select id="cloudPlace"><option value="custom">Map selection</option></select></label><p class="forum-note">Select an airport and use Load / refresh profile. Map clicks show enabled-layer readings; use Load / refresh profile for a detailed point profile. Radar can obscure cloud shading.</p><div aria-live="polite" id="cloudResult"></div><p class="cloud-caution">Potential conditions are not a forecast of icing occurrence or severity. Supercooled liquid water is not measured here. No flag does not establish icing-free conditions. Use official aviation icing products and pilot reports for flight decisions.</p><a href="https://aviationweather.gov/gfa/#icing" rel="noopener" target="_blank">AWC icing guidance ↗</a></div>
+</section>
+</div>
+<details class="panel setup" id="setup"><summary>Data sources &amp; method</summary><p>Explain each layer: source, update time, how estimates are made, and limits.</p>
+</details><div class="footer">BEN · Experimental and personal. Not an official weather source. Not for flight planning or safety decisions. Sources: list every source with a link.</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script>
+(() => {
+'use strict';
+const CONFIG = {
+  areaOutline: [[[32.719,-114.72],[32.746,-114.702],[32.734,-114.615],[32.757,-114.526],[32.791,-114.533],[32.845,-114.468],[32.913,-114.465],[33.03,-114.519],[33.026,-114.601],[33.047,-114.648],[33.032,-114.658],[33.091,-114.709],[33.148,-114.684],[33.27,-114.676],[33.306,-114.73],[33.362,-114.698],[33.405,-114.727],[33.413,-114.658],[33.552,-114.526],[33.592,-114.54],[33.686,-114.526],[33.697,-114.497],[33.815,-114.529],[33.859,-114.526],[33.864,-114.504],[33.911,-114.511],[33.928,-114.536],[34.028,-114.436],[34.087,-114.436],[34.111,-114.407],[34.189,-114.228],[34.261,-114.134],[34.303,-114.138],[34.349,-114.178],[34.366,-114.228],[34.452,-114.339],[34.458,-114.386],[34.507,-114.379],[34.713,-114.472],[34.767,-114.554],[34.826,-114.58],[34.875,-114.637],[35.001,-114.633],[35.083,-114.612],[35.102,-114.648],[35.139,-114.572],[35.201,-114.572],[35.354,-114.605],[35.5,-114.68],[35.531,-114.658],[35.619,-114.658],[35.652,-114.691],[35.685,-114.68],[35.712,-114.705],[35.806,-114.712],[35.854,-114.698],[35.875,-114.666],[35.985,-114.745],[36.022,-114.73],[36.091,-114.755],[36.152,-114.572],[36.151,-114.511],[36.129,-114.504],[36.143,-114.371],[36.082,-114.307],[36.058,-114.314],[36.014,-114.239],[36.024,-114.152],[36.194,-114.048],[37,-114.052],[36.999,-109.045],[31.332,-109.048],[31.332,-111.076],[32.494,-114.813],[32.551,-114.795],[32.565,-114.813],[32.617,-114.809]]], edges: [31.33,-114.81,37,-109.05], airports: [["KLUF","Luke Air Force Base",33.535,-112.383],["KGEU","Glendale Municipal",33.527,-112.295],["KGYR","Phoenix Goodyear",33.423,-112.376],["KBXK","Buckeye Municipal",33.422,-112.686],["KDVT","Phoenix Deer Valley",33.688,-112.083],["KPHX","Phoenix Sky Harbor Intl",33.435,-112.006],["KSDL","Scottsdale",33.623,-111.911],["KCHD","Chandler Municipal",33.269,-111.811],["KFFZ","Falcon Field",33.461,-111.728],["KIWA","Mesa Gateway",33.308,-111.655]],
+  timezone:'America/Phoenix', home:'KLUF', homeElevationFt:1085, units:'F', rings:[5,10,25,35], gustLimit:10,
+  map:{zoomSnap:0,zoomDelta:0.5,minZoom:4,maxZoom:13,zoomAnimation:false}, padding:[8,8],
+  panes:{temperature:350,radar:370,wind:380,borders:401,airspace:410,alerts:425,rings:440,airfields:450,home:460},
+  interval:{obs:5,radar:5,satellite:5,lightning:2,alerts:5,sigmet:5,air:1440,borders:1440,afd:10},
+  age:{report:90,radar:20,model:90,satellite:30,lightning:15}, cacheMinutes:60, retryMinutes:10, timeout:22,
+  bboxPad:1.2, networkConcurrency:5, maxModelBatch:44, modelGrid:[11,12], icingGrid:[7,9],
+  blendKm:100, idwKm:300, pressure:[1000,925,850,700,600,500,400,300,250,200],
+  icing:{minT:-22,maxT:0,minRh:85,minCloud:20},
+  colors:[[106,91,202],[71,138,220],[80,194,194],[167,215,115],[239,181,81],[231,106,75],[173,54,118]],
+  upperColors:[[112,214,255],[133,237,190],[249,223,121],[255,150,94],[223,121,237]],
+  contours:{step:40,gridPx:16,barbPx:90,color:'#ff5367'},
+  flow:{areaPerParticle:550,min:220,max:1300,life:[2,5],fps:30,fade:0.86,pixelsPerKt:0.7},
+  playback:{Normal:1850,Fast:950,Slow:3000,snapshotHours:13},
+  src:{
+    imagery:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    obs:'https://mesonet.agron.iastate.edu/api/1/currents.json?network=AZ_ASOS', nws:'https://api.weather.gov',
+    model:'https://api.open-meteo.com/v1/forecast', modelDocs:'https://open-meteo.com/en/docs',
+    radarMeta:'https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json',
+    radarTile:'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/ridge::USCOMP-N0Q-{scan}/{z}/{x}/{y}.png',
+    radarPalette:'https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/n0q_ramp.png', radarDocs:'https://mesonet.agron.iastate.edu/GIS/rasters.php?rid=2',
+    goesMeta:'https://mesonet.agron.iastate.edu/data/gis/images/GOES/conus/channel{channel}/GOES-18_C{channel}.json',
+    goesWms:'https://mesonet.agron.iastate.edu/cgi-bin/wms/goes_west.cgi',
+    gibs:'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best',
+    lightning:'https://atmostorm.com/api/v1/lightning', atmostorm:'https://atmostorm.com/',
+    faa:'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/ArcGIS/rest/services',
+    borders:'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/',
+    sigmet:'https://aviationweather.gov/sigmet/', afd:'https://forecast.weather.gov/product.php',
+    esri:'https://www.esri.com/en-us/arcgis/products/arcgis-living-atlas/overview'
+  },
+  stationsSource:'IEM METAR',
+  models:{ncep_rrfs_conus:'NOAA RRFS 3 KM',ncep_hrrr_conus:'NOAA HRRR 3 KM',ecmwf_ifs:'ECMWF IFS',ncep_gfs_global:'NOAA GFS'},
+  sets:{
+    surface:{models:['ncep_rrfs_conus','ncep_hrrr_conus','ecmwf_ifs'], vars:['temperature_2m','wind_speed_10m','wind_direction_10m','wind_gusts_10m']},
+    upper:{models:['ncep_hrrr_conus','ncep_gfs_global'],vars:['surface_pressure',...[700,500].flatMap(p=>['temperature','wind_speed','wind_direction','geopotential_height'].map(k=>`${k}_${p}hPa`))]},
+    cloud:{models:['ncep_rrfs_conus','ncep_hrrr_conus','ecmwf_ifs'],vars:['cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high']},
+    icing:{models:['ncep_hrrr_conus','ncep_gfs_global'],vars:['cloud_cover','surface_pressure']}
+  },
+  borders:{state:'ne_10m_admin_1_states_provinces_lines.geojson',country:'ne_50m_admin_0_boundary_lines_land.geojson'},
+  air:{classes:['Class_Airspace','1=1'],special:['Special_Use_Airspace','1=1'],rules:['Airspace',"TYPE_CODE='SATA'"]}, airPageSize:1000,
+  satellite:{ir:['13','conus_ch13','GOES-West_ABI_Band13_Clean_Infrared',6],wv:['09','conus_ch09'],vis:[null,null,'GOES-West_ABI_GeoColor',7]},
+  views:{surface:['Surface','obsToggle','tempToggle','windToggle','alertsToggle'],upper500:['500 mb','upper500Toggle'],radar:['Radar','radarToggle'],ir:['Clean LWIR','ir'],rapir:['500 mb + IR','upper500Toggle','ir'],temperature:['Temperature','tempToggle'],wind:['Wind','windToggle'],upper:['700 mb wind','wind700Toggle'],gusts:['Gusts','tempToggle'],vis:['True color','vis'],wv:['Water vapor','wv'],clouds:['Cloud cover','cloudToggle'],icing:['Icing composite','cloudToggle'],radarlightning:['Radar + GLM','radarToggle','glmToggle'],lightning:['Lightning','glmToggle'],storm:['Radar + IR','radarToggle','ir']},
+  facts:[
+    ['Lightning','Thunder is a shock wave','Lightning heats the surrounding air so quickly that it expands explosively, producing thunder.','https://www.weather.gov/safety/lightning-science-thunder'],
+    ['Monsoon','A seasonal wind shift','A monsoon is a seasonal change in wind patterns, not the name for a single thunderstorm.','https://www.weather.gov/twc/Monsoon'],
+    ['Clouds','Clouds need tiny particles','Cloud droplets commonly form when water vapor condenses onto tiny airborne particles.','https://www.noaa.gov/jetstream/clouds'],
+    ['Radar','Doppler radar senses motion','Doppler weather radar measures motion toward or away from the radar, not the full wind vector.','https://www.noaa.gov/jetstream/doppler-radar'],
+    ['Light','The secondary rainbow reverses the colors','A second internal reflection in raindrops produces a fainter bow outside the primary rainbow, with its colors reversed.','https://www.nesdis.noaa.gov/about/k-12-education/optical-phenomena/what-causes-rainbow'],
+    ['Heat','Shade matters to the index','The standard heat index assumes shade; direct sunlight can substantially increase heat exposure.','https://www.weather.gov/safety/heat-index'],
+    ['Flooding','Rain can fall upstream','Flash flooding can reach a normally dry wash even where no rain is falling.','https://www.weather.gov/safety/flood'],
+    ['Snow','Ice has sixfold symmetry','The molecular structure of ice gives many snow crystals their six-sided shapes.','https://www.noaa.gov/stories/how-do-snowflakes-form-science-behind-snow'],
+    ['Aviation','Virga evaporates before landing','Virga is precipitation that falls from a cloud but evaporates or sublimates before reaching the ground.','https://glossary.ametsoc.org/wiki/Virga'],
+    ['Wind','A microburst spreads outward','A concentrated downdraft spreads outward when it reaches the surface and can produce damaging winds.','https://www.weather.gov/safety/thunderstorm-wind'],
+    ['Humidity','Dew point tracks moisture','At a given pressure, a higher dew point indicates more water vapor in the air.','https://www.weather.gov/arx/why_dewpoint_vs_humidity'],
+    ['Mountains','Rising air cools','Air forced upslope expands and cools, which can help clouds form if the air becomes saturated.','https://www.noaa.gov/jetstream/clouds'],
+    ['Dust','Outflow can lift a wall of dust','Thunderstorm outflow crossing dry terrain can lift a fast-moving wall of dust called a haboob.','https://www.weather.gov/safety/wind-dust-storm'],
+    ['Thunderstorms','Hail grows in an updraft','An updraft carries developing hailstones through supercooled droplets that freeze onto them.','https://www.nssl.noaa.gov/education/svrwx101/hail/'],
+    ['Freezing weather','Freezing rain can arrive as liquid','Supercooled raindrops can freeze on contact with surfaces at or below freezing.','https://www.weather.gov/safety/winter-precipitation'],
+    ['Atmosphere','Pressure decreases with height','Higher elevations have less air above them, so atmospheric pressure generally decreases with height.','https://www.noaa.gov/jetstream/atmosphere/air-pressure'],
+    ['Satellite','Infrared works after dark','Thermal infrared imagery senses emitted radiation, so it does not depend on daylight.','https://www.noaa.gov/jetstream/satellites'],
+    ['Fog','A cloud at ground level','Fog consists of suspended water droplets or ice crystals near the ground that reduce visibility.','https://www.weather.gov/safety/fog'],
+    ['Lightning','Lightning can strike beyond the rain','Lightning can strike well outside a storm’s rain area, even where the sky overhead looks clearer.','https://www.weather.gov/safety/lightning'],
+    ['Climate','Normals describe a 30-year period','U.S. climate normals summarize observations over a standard 30-year period.','https://www.ncei.noaa.gov/products/land-based-station/us-climate-normals']
+  ]
+};
+
+CONFIG.sets.icing.vars.push(...CONFIG.pressure.flatMap(p=>['temperature','relative_humidity','geopotential_height'].map(k=>`${k}_${p}hPa`)));
+const $=id=>document.getElementById(id), q=(s,root=document)=>root.querySelector(s), qa=(s,root=document)=>[...root.querySelectorAll(s)];
+const txt=(id,t)=>{$(id).textContent=t;}, on=(id,event,fn)=>$(id).addEventListener(event,fn);
+const enabled=id=>$(id).type==='checkbox'?$(id).checked:$(id).value!=='off';
+const val=id=>$(id).value, number=id=>+val(id), show=(id,yes)=>{$(id).hidden=!yes;};
+function el(tag,cl,text){const n=document.createElement(tag);if(cl)n.className=cl;if(text!=null)n.textContent=text;return n;}
+function link(url,label){const a=el('a',null,label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+function stamp(value,format={month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}){
+  return Number.isFinite(value)?new Intl.DateTimeFormat('en-US',{timeZone:CONFIG.timezone,...format}).format(value).replace(',',''): 'Time unavailable';
+}
+const hm=t=>stamp(t,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const min=60000, hour=60*min, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), finite=Number.isFinite;
+const num=x=>x==null||x===''||x==='M'||x==='NA'||x==='VRB'?NaN:+x;
+function time(x){
+ if(x==null||x==='')return NaN;if(typeof x==='number'||/^\d{10,13}$/.test(x))return +x<1e12?+x*1000:+x;
+ const s=String(x).trim().replace(/^(\d{4}-\d\d-\d\d) (\d)/,'$1T$2');
+ return Date.parse(/T\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(s)?`${s}Z`:s);
+}
+const range=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+const adjustT=t=>val('units')==='F'?t*9/5+32:t;
+const fmtT=t=>finite(t)?`${Math.round(adjustT(t))}°${val('units')}`:'—';
+function components(speed,dir){if(!finite(speed))return [NaN,NaN];if(speed===0)return [0,0];if(!finite(dir))return [NaN,NaN];const a=dir*Math.PI/180;return [-speed*Math.sin(a),-speed*Math.cos(a)];}
+const dirFrom=(u,v)=>(Math.atan2(-u,-v)*180/Math.PI+360)%360;
+const deg=d=>`${String(Math.round(d)%360||360).padStart(3,'0')}°`;
+function windText(s,d){return !finite(s)?'wind not reported':s<0.5?'calm':`${finite(d)?deg(d):'VRB'} at ${Math.round(s)} kt`;}
+const windUV=(u,v)=>windText(finite(u)&&finite(v)?Math.hypot(u,v):NaN,dirFrom(u,v));
+const status=(id,ok,message,title)=>{const n=$(id);n.dataset.state=ok?'ok':'error';q('span',n).textContent=message.length>89?message.slice(0,88)+'…':message;if(title)q('strong',n).textContent=title;};
+const withQuery=(base,params)=>`${base}?${new URLSearchParams(params)}`;
+let pendingNet=0;const queue=[];
+function runNet(){while(pendingNet<CONFIG.networkConcurrency&&queue.length){pendingNet++;queue.shift()().finally(()=>{pendingNet--;runNet();});}}
+function json(url,format='json'){return new Promise((resolve,reject)=>{queue.push(async()=>{
+ const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),CONFIG.timeout*1000);
+ try{const res=await fetch(url,{signal:ctrl.signal});if(!res.ok){const e=new Error(`HTTP ${res.status}`);e.code=res.status;e.retry=res.headers.get('Retry-After');throw e;}resolve(await res[format]());}
+ catch(e){reject(e);}finally{clearTimeout(timer);}
+ });runNet();});}
+function readCache(key){try{return JSON.parse(localStorage.getItem(`ben-weather-v6:${key}`));}catch{return null;}}
+function writeCache(key,value){try{localStorage.setItem(`ben-weather-v6:${key}`,JSON.stringify(value));}catch{/* storage can be denied for local files */}}
+const [south,west,north,east]=CONFIG.edges, bounding=[west,south,east,north];
+const airportList=CONFIG.airports.map(([code,name,la,lo])=>({code,name,la,lo}));
+const home=airportList.find(x=>x.code===CONFIG.home);
+const boundsBox=(pad=0)=>[west-pad,south-pad,east+pad,north+pad];
+function pointIn(x,y,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+ const [a,b]=ring[i],[c,d]=ring[j];if(((b>y)!==(d>y))&&(x<(c-a)*(y-b)/(d-b)+a))inside=!inside;
+ }return inside;}
+const areaXY=CONFIG.areaOutline.map(r=>r.map(([a,b])=>[b,a]));
+const insideAZ=(la,lo)=>areaXY.some(r=>pointIn(lo,la,r));
+function inGeometry(g,la,lo){
+ if(!g)return false;
+ if(g.type==='GeometryCollection')return g.geometries.some(x=>inGeometry(x,la,lo));
+ const pp=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+ return pp.some(r=>r.length&&pointIn(lo,la,r[0])&&!r.slice(1).some(ring=>pointIn(lo,la,ring)));
+}
+function eachCoord(g,fn){if(!g)return false;if(g.type==='GeometryCollection')return g.geometries.some(x=>eachCoord(x,fn));
+ const scan=a=>Array.isArray(a)&&((typeof a[0]==='number')?fn(a):a.some(scan));return scan(g.coordinates);}
+function nearBox(g,b){let x1=Infinity,x2=-Infinity,y1=Infinity,y2=-Infinity;
+ eachCoord(g,([x,y])=>{x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);return false;});
+ return x2>=b[0]&&x1<=b[2]&&y2>=b[1]&&y1<=b[3];}
+function touchesBox(g,b){
+ if(!nearBox(g,b))return false;
+ const [w,s,e,n]=b;
+ if(eachCoord(g,([x,y])=>x>=w&&x<=e&&y>=s&&y<=n)||[[w,s],[w,n],[e,s],[e,n]].some(([x,y])=>inGeometry(g,y,x)))return true;
+ function crosses(a){
+  if(!a?.length)return false;
+  if(typeof a[0][0]!=='number')return a.some(crosses);
+  return a.slice(1).some(([x,y],i)=>{const [x0,y0]=a[i],dx=x-x0,dy=y-y0;
+   return [w,e].some(k=>dx&&((k-x0)/dx)>=0&&((k-x0)/dx)<=1&&y0+dy*(k-x0)/dx>=s&&y0+dy*(k-x0)/dx<=n)||
+          [s,n].some(k=>dy&&((k-y0)/dy)>=0&&((k-y0)/dy)<=1&&x0+dx*(k-y0)/dy>=w&&x0+dx*(k-y0)/dy<=e);
+  });
+ }
+ return g.type==='GeometryCollection'?g.geometries.some(x=>touchesBox(x,b)):Array.isArray(g.coordinates?.[0])&&crosses(g.coordinates);
+}
+function distance(la,lo,la2,lo2){const r=Math.PI/180, a=Math.sin((la2-la)*r/2)**2+Math.cos(la*r)*Math.cos(la2*r)*Math.sin((lo2-lo)*r/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,a)));}
+function oneOfDate(x){return Array.isArray(x)?oneOfDate(x[0]):typeof x==='object'&&x?oneOfDate(x.valid??x.time):time(x);}
+const catalog={}, live={}, snapshots={}, modelBank={}, modelWorking={}, modelFailed={};
+let frame=null, openStamp=Date.now(), modelRetry=0, working=false, renderPending=false;
+const target=()=>frame??Date.now();
+function work(key,minutes,loader,force=false,record=false){
+ let s=live[key];if(!s)s=live[key]={};
+ if(s.promise||(!force&&s.at&&Date.now()-s.at<minutes*min))return s.promise;
+ s.at=Date.now();s.loading=true;s.error=null;
+ s.promise=(async()=>{try{
+  const data=await loader();const now=Date.now();s.value=data;s.valid=data?.valid??now;s.ok=now;s.error=null;
+  if(record){const a=(snapshots[key]??=[]);a.push({at:now,value:data,valid:s.valid});while(a[0]&&a[0].at<now-CONFIG.playback.snapshotHours*hour)a.shift();}
+ }catch(e){s.error=e?.message||'Request failed';}
+ finally{s.loading=false;s.promise=null;requestRender();}})();
+ return s.promise;
+}
+function snapshot(key){
+ if(frame==null)return live[key]?.value;
+ return snapshots[key]?.findLast(x=>x.at<=frame&&frame-x.at<=(CONFIG.interval[key]||5)*min)?.value;
+}
+function info(key,source,detail=''){
+ const s=live[key];if(s?.error)return `${source} · ${s.error}${s.value&&s.ok?' · last success '+stamp(s.ok):''}`;
+ if(!s?.value)return `${source} · ${s?.loading?'loading…':'not loaded'}`;
+ return `${source} · ${stamp(s.valid)}${detail?' · '+detail:''}${s.loading?' · updating…':''}`;
+}
+function requestRender(){if(renderPending)return;renderPending=true;requestAnimationFrame(()=>{renderPending=false;render();});}
+let map=null, moved=false, moving=false, fitting=false, mapPanel, mapProblems, leafletReady=false;
+const paint={}, group={}, image={}, issue={};
+function fitMap(){if(!map)return;fitting=true;map.fitBounds([[south,west],[north,east]],{padding:CONFIG.padding,animate:false});fitting=false;}
+function mapInit(){
+ mapPanel=q('.map-panel');
+ if(typeof L==='undefined'){issue.basemap='Leaflet unavailable. Check internet access.';return;}
+ leafletReady=true;map=L.map('map',CONFIG.map);
+ for(const [name,z] of Object.entries(CONFIG.panes)){const p=map.createPane(name);p.style.zIndex=z;if(['temperature','radar','wind','borders'].includes(name))p.style.pointerEvents='none';}
+ const data=L.control({position:'bottomright'});data.onAdd=()=>{const n=$('mapDataPanel');L.DomEvent.disableClickPropagation(n);L.DomEvent.disableScrollPropagation(n);return n;};data.addTo(map);
+ mapProblems=el('div');mapProblems.setAttribute('role','status');Object.assign(mapProblems.style,{fontSize:'12px',lineHeight:'1.35',maxWidth:'min(260px, calc(100vw - 136px))',background:'#23121aef',color:'#fff2df',padding:'5px 8px',borderRadius:'6px',display:'none'});
+ const probs=L.control({position:'bottomleft'});probs.onAdd=()=>mapProblems;probs.addTo(map);
+ const base=L.tileLayer(CONFIG.src.imagery,{className:'base-tiles',maxNativeZoom:19,attribution:'Imagery (not live) © <a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics'}).addTo(map);
+ base.on('tileerror',()=>{issue.basemap='Basemap imagery unavailable.';updateProblems();});base.on('tileload',()=>{if(issue.basemap){delete issue.basemap;updateProblems();}});
+ for(const [k,p] of Object.entries({temp:'temperature',cloud:'temperature',upper500:'wind',wind:'wind',wind700:'wind',lightning:'alerts'})){
+  const canvas=el('canvas');Object.assign(canvas.style,{position:'absolute',pointerEvents:'none'});canvas.setAttribute('aria-hidden','true');map.getPane(p).appendChild(canvas);paint[k]=canvas;
+ }
+ for(const k of ['obs','alerts','sigmet','air','rings','state','country'])group[k]=L.layerGroup().addTo(map);
+ makeRings();fitMap();
+ map.on('movestart',()=>{moving=true;if(!fitting)moved=true;});
+ map.on('moveend',()=>{moving=false;redraw();if(enabled('satelliteMode')&&frame==null)drawImages();});
+ map.on('click',e=>pointPopup(e.latlng));
+ new ResizeObserver(()=>{const old=moved;fitting=true;map.invalidateSize({pan:false,debounceMoveend:false});fitting=false;if(!old)fitMap();redraw();}).observe($('map'));
+ new ResizeObserver(()=>{$('layerPanel').style.maxHeight=`min(calc(90dvh - 24px), ${Math.ceil(mapPanel.getBoundingClientRect().height)}px)`;}).observe(mapPanel);
+}
+function clipToArea(ctx){ctx.beginPath();for(const ring of CONFIG.areaOutline){ring.forEach(([la,lo],i)=>{const p=map.latLngToContainerPoint([la,lo]);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.closePath()}ctx.clip()}
+function makeRings(){if(!map)return;group.rings.clearLayers();if(!enabled('ringsToggle'))return;
+ for(const nm of CONFIG.rings){const o={radius:nm*1852,fill:false,interactive:false,pane:'rings'};
+  L.circle([home.la,home.lo],{...o,color:'#210e16',weight:4}).addTo(group.rings);
+  L.circle([home.la,home.lo],{...o,color:'#ffe0a1',weight:1.7,dashArray:'7 5'}).addTo(group.rings);
+ }}
+function updateProblems(){if(!mapProblems)return;const lines=[...new Set(Object.values(issue).filter(Boolean))].slice(0,2);mapProblems.replaceChildren(...lines.map(t=>el('div',null,t)));mapProblems.style.display=lines.length?'':'none';}
+
+function gridSpec([rows,cols]){
+ const dy=(north-south)/(rows-1),dx=(east-west)/(cols-1), points=[];
+ const close=(la,lo)=>insideAZ(la,lo)||areaXY.some(r=>r.some(([x,y],i)=>{
+  const [xx,yy]=r[(i+1)%r.length],a=(x-lo)/dx,b=(y-la)/dy,c=(xx-x)/dx,d=(yy-y)/dy;
+  const t=clamp(-(a*c+b*d)/(c*c+d*d),0,1);return Math.hypot(a+t*c,b+t*d)<=1.001;
+ }));
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const la=south+y*dy,lo=west+x*dx;if(close(la,lo))points.push({la,lo,index:y*cols+x});}
+ return {rows,cols,dx,dy,points};
+}
+const grids={normal:gridSpec(CONFIG.modelGrid),icing:gridSpec(CONFIG.icingGrid)};
+const specFor=k=>k==='icing'?grids.icing:grids.normal;
+function modelUsable(z,vars){return z?.rows?.length&&vars.every(k=>z.rows.some(({item})=>item?.hourly?.[k]?.some(finite)));}
+function modelCacheKey(k,hist){return `grid:${k}:${hist?12:3}`;}
+function readModel(k,hist){const key=modelCacheKey(k,hist);return modelBank[key]??(modelBank[key]=readCache(key));}
+let modelChain=Promise.resolve();
+function ensureModel(k,hist=false){
+ const key=modelCacheKey(k,hist), stored=readModel(k,hist), now=Date.now();
+ if(stored&&now-stored.saved<CONFIG.cacheMinutes*min||modelWorking[key]||modelRetry>now||modelFailed[key]?.next>now)return modelWorking[key];
+ const task=async()=>{
+  if(modelRetry>Date.now()||!modelNeeded(k,hist))return;
+  const {vars,models}=CONFIG.sets[k], grid=specFor(k);let reason='No usable variables';
+  for(const model of models){try{
+   const batches=[];for(let i=0;i<grid.points.length;i+=CONFIG.maxModelBatch)batches.push(grid.points.slice(i,i+CONFIG.maxModelBatch));
+   const rows=[];
+   for(const batch of batches){
+    const raw=await json(withQuery(CONFIG.src.model,{latitude:batch.map(p=>p.la.toFixed(5)),longitude:batch.map(p=>p.lo.toFixed(5)),hourly:vars,models:model,past_hours:hist?12:3,forecast_hours:2,wind_speed_unit:'kn',timeformat:'unixtime',timezone:'GMT'}));
+    const data=Array.isArray(raw)?raw:[raw];if(data.length!==batch.length)throw Error('Incomplete sample grid');
+    const partial={rows:batch.map((p,i)=>({...p,item:data[i]}))};
+    if(!rows.length&&!modelUsable(partial,vars)){
+      // A model that sends an entirely empty variable is not suitable for this set.
+      if(vars.some(v=>!partial.rows.some(r=>Array.isArray(r.item?.hourly?.[v]))))throw Error('Some model variables are unavailable');
+    }
+    rows.push(...partial.rows);
+   }
+   const z={saved:Date.now(),model,rows};if(!modelUsable(z,vars))throw Error('One or more model variables are empty');
+   modelBank[key]=z;writeCache(key,z);delete modelFailed[key];return;
+  }catch(e){
+   reason=e?.message||'Network unavailable';
+   if(e.code===429){const retry=Number(e.retry);const fallback=Date.now()+CONFIG.retryMinutes*min;
+    modelRetry=e.retry&&finite(retry)?Date.now()+Math.max(1,retry)*1000:time(e.retry)>Date.now()?time(e.retry):fallback;
+    reason=`Rate limit reached. Retry at ${hm(modelRetry)}.`;break;}
+   if(e instanceof TypeError||e.name==='AbortError')break;
+  }}
+  modelFailed[key]={reason,next:modelRetry>Date.now()?modelRetry:Date.now()+CONFIG.retryMinutes*min};
+ };
+ const run=modelChain.then(task).finally(()=>{delete modelWorking[key];requestRender();});modelChain=run.catch(()=>{});modelWorking[key]=run;return run;
+}
+function modelNeeded(k,hist){
+ if(hist&&frame==null)return false;
+ return k==='surface'?enabled('tempToggle')||enabled('windToggle'):k==='upper'?enabled('wind700Toggle')||enabled('upper500Toggle'):enabled('cloudToggle')&&(val('cloudMode')==='icing')===(k==='icing');
+}
+function closestHour(times,t,hist){
+ if(!times?.length)return NaN;
+ const a=times.map(time).filter(finite);if(!a.length)return NaN;
+ if(hist){const h=Math.floor(t/hour)*hour;return a.includes(h)?h:NaN;}
+ const h=a.reduce((p,v)=>Math.abs(v-t)<Math.abs(p-t)?v:p);return Math.abs(h-t)<=CONFIG.age.model*min?h:NaN;
+}
+function getRawModel(k,t,hist){
+ const order=hist?[readModel(k,true),readModel(k,false)]:[readModel(k,false),readModel(k,true)];
+ for(const z of order){
+  if(!z?.rows?.length||(!hist&&Date.now()-z.saved>CONFIG.age.model*min))continue;
+  const available=z.rows.find(({item})=>item?.hourly?.time?.length);const valid=closestHour(available?.item.hourly.time,t,hist);if(!finite(valid))continue;
+  const grid=specFor(k), nodes=Array(grid.rows*grid.cols).fill(null), vars=CONFIG.sets[k].vars;
+  for(const {item,index} of z.rows){const h=item?.hourly,i=h?.time?.findIndex(a=>time(a)===valid)??-1;if(i<0)continue;
+   const d={elevation:num(item.elevation)};for(const key of vars)d[key]=num(h[key]?.[i]);
+   if(k==='surface'){
+    [d.u,d.v]=components(d.wind_speed_10m,d.wind_direction_10m);d.t=d.temperature_2m;d.gust=d.wind_gusts_10m;
+   }else if(k==='upper'){
+    for(const p of [700,500]){const h=`${p}hPa`;const above=finite(d.surface_pressure)&&d.surface_pressure>=p;
+     [d[`u${p}`],d[`v${p}`]]=above?components(d[`wind_speed_${h}`],d[`wind_direction_${h}`]):[NaN,NaN];
+     d[`h${p}`]=above?d[`geopotential_height_${h}`]:NaN;d[`t${p}`]=above?d[`temperature_${h}`]:NaN;
+    }
+   }
+   nodes[index]=d;
+  }
+  if(!nodes.some(n=>n&&vars.some(v=>v!=='surface_pressure'&&finite(n[v]))))continue;
+  return {grid,nodes,valid,name:CONFIG.models[z.model],saved:z.saved,estimated:true,count:nodes.filter(Boolean).length};
+ }
+ return null;
+}
+function spatial(field,la,lo){
+ if(!field)return ()=>NaN;
+ const {grid:{cols,rows,dx,dy},nodes}=field;
+ const gx=clamp((lo-west)/dx,0,cols-1),gy=clamp((la-south)/dy,0,rows-1),x=Math.min(cols-2,Math.floor(gx)),y=Math.min(rows-2,Math.floor(gy)),a=gx-x,b=gy-y;
+ const vertices=[nodes[y*cols+x],nodes[y*cols+x+1],nodes[(y+1)*cols+x],nodes[(y+1)*cols+x+1]],weights=[(1-a)*(1-b),a*(1-b),(1-a)*b,a*b];
+ return key=>{let s=0,w=0;for(let i=0;i<4;i++)if(finite(vertices[i]?.[key])){s+=weights[i]*vertices[i][key];w+=weights[i];}return w>0.00001?s/w:NaN;};
+}
+function nearestReports(t){
+ const pool=frame==null?live.obs?.value?.reports:snapshots.obs?.findLast(s=>s.at<=t&&t-s.at<=CONFIG.age.report*min)?.value?.reports;
+ return (pool||[]).filter(r=>finite(r.at)&&r.at<=t+2*min&&t-r.at<=CONFIG.age.report*min);
+}
+function observationField(model,reports){
+ const grid=grids.normal, fields=['t','u','v','gust'];
+ if(!reports.length)return model;
+ if(model&&(!enabled('blendToggle')||frame!=null))return model;
+ const points=reports.map(r=>{
+  const f=spatial(model,r.la,r.lo),[u,v]=components(r.speed,r.dir),d={la:r.la,lo:r.lo,t:r.temp,u,v,gust:r.gust};
+  if(model){for(const k of ['t','u','v'])d[k]=finite(f(k))?d[k]-f(k):NaN;d.gust=NaN;}return d;
+ });
+ const nodes=model?model.nodes.map(n=>n?{...n}:null):Array(grid.rows*grid.cols).fill(null), radius=model?CONFIG.blendKm:CONFIG.idwKm;
+ for(const {la,lo,index} of grid.points){
+  const samples=points.map(p=>[p,distance(la,lo,p.la,p.lo)]).filter(([,d])=>d<=radius);
+  const n=nodes[index]??{};
+  for(const k of fields){
+   let have=0,total=0;for(const [p,d] of samples){if(!finite(p[k]))continue;const w=1/Math.max(d,1)**2;total+=w;have+=p[k]*w*(model?1-d/radius:1);}
+   if(total&&(!model||finite(n[k])))n[k]=(model?n[k]:0)+have/total;
+  }
+  if(Object.keys(n).length)nodes[index]=n;
+ }
+ if(model)return {...model,nodes,adjusted:true};
+ return nodes.some(Boolean)?{grid,nodes,name:'Airfield reports',valid:Math.max(...reports.map(r=>r.at)),count:reports.length,estimated:true,fallback:true}:null;
+}
+let layers={};
+function computeFields(){
+ const t=target(),hist=frame!=null;
+ const m=modelNeeded('surface',hist)?getRawModel('surface',t,hist):null;
+ layers={surface:modelNeeded('surface',hist)?observationField(m,nearestReports(t)):null,
+  upper:modelNeeded('upper',hist)?getRawModel('upper',t,hist):null,
+  cloud:modelNeeded('cloud',hist)?getRawModel('cloud',t,hist):null,
+  icing:modelNeeded('icing',hist)?getRawModel('icing',t,hist):null};
+}
+const cloudKeys={total:'cloud_cover',low:'cloud_cover_low',mid:'cloud_cover_mid',high:'cloud_cover_high'};
+function profile(get,elev){return CONFIG.pressure.map(p=>{
+ const h=`${p}hPa`,t=get(`temperature_${h}`),rh=get(`relative_humidity_${h}`),height=get(`geopotential_height_${h}`),ground=get('surface_pressure'),cover=get('cloud_cover');
+ const above=finite(ground)&&p<=ground,agl=(height-elev)*3.2808399;
+ const {minT,maxT,minRh,minCloud}=CONFIG.icing;
+ return {p,t,rh,above,agl,flag:above&&t>=minT&&t<=maxT&&rh>=minRh&&cover>=minCloud};
+ });}
+function icingBands(get,elevation){
+ const entries=profile(get,elevation), bands=[];let connected=false;
+ for(const l of entries){if(!l.flag||!finite(l.agl)||l.agl<0){connected=false;continue;}if(!connected)bands.push([l.agl,l.agl]);else bands[bands.length-1][1]=l.agl;connected=true;}
+ return bands;
+}
+const workCanvases={};let mapSize={x:0,y:0};
+function canvas(k){
+ let c=workCanvases[k];if(!c)c=workCanvases[k]=el('canvas');
+ if(c.width!==mapSize.x||c.height!==mapSize.y){c.width=mapSize.x;c.height=mapSize.y;}return c;
+}
+function colorAt(s,a,b,colors){const i=clamp((s-a)/(b-a),0,1)*(colors.length-1),lo=Math.floor(i),hi=Math.min(lo+1,colors.length-1);return colors[lo].map((c,k)=>Math.round(c+(colors[hi][k]-c)*(i-lo)));}
+function present(k,source,clip){
+ const ctx=paint[k].getContext('2d');ctx.clearRect(0,0,mapSize.x,mapSize.y);
+ if(!source)return;ctx.save();if(clip)clipToArea(ctx);ctx.drawImage(source,0,0,mapSize.x,mapSize.y);ctx.restore();
+}
+let raster=el('canvas');
+function shade(k,field,key,opacity){
+ if(!field){present(k,null,true);return;}
+ const w=Math.max(1,Math.ceil(mapSize.x/3)),h=Math.max(1,Math.ceil(mapSize.y/3));
+ raster.width=w;raster.height=h;const ctx=raster.getContext('2d'), img=ctx.createImageData(w,h);
+ const lat=range(h,y=>map.containerPointToLatLng([0,(y+.5)*mapSize.y/h]).lat),lon=range(w,x=>map.containerPointToLatLng([(x+.5)*mapSize.x/w,0]).lng);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(lat[y]<south-.02||lat[y]>north+.02||lon[x]<west-.02||lon[x]>east+.02)continue;
+  const get=spatial(field,lat[y],lon[x]);let c,a;
+  if(key==='icing'){
+   if(!profile(get,get('elevation')).some(l=>l.flag))continue;c=[255,180,65];a=opacity;
+  }else{
+   const v=get(key);if(!finite(v))continue;
+   if(k==='cloud'){c=[220,234,245];a=opacity*clamp(v/100,0,1);}else{c=colorAt(v,key==='gust'?0:-10,key==='gust'?60:50,CONFIG.colors);a=opacity;}
+  }
+  const j=(y*w+x)*4;img.data[j]=c[0];img.data[j+1]=c[1];img.data[j+2]=c[2];img.data[j+3]=Math.round(a*255);
+ }
+ ctx.putImageData(img,0,0);present(k,raster,true);
+}
+const paused={wind:matchMedia('(prefers-reduced-motion: reduce)').matches,wind700:matchMedia('(prefers-reduced-motion: reduce)').matches};
+const flows={wind:[],wind700:[]};let animation=0,lastTick=0;
+function flowField(k){return k==='wind'?layers.surface:layers.upper;}
+function flowOn(k){return enabled(k==='wind'?'windToggle':'wind700Toggle')&&flowField(k);}
+function blankFlows(){for(const k of Object.keys(flows)){flows[k]=[];const c=canvas(k);c.getContext('2d').clearRect(0,0,c.width,c.height);present(k,null,true);}}
+function flowSample(k,x,y){const ll=map.containerPointToLatLng([x,y]),get=spatial(flowField(k),ll.lat,ll.lng);
+ if(!insideAZ(ll.lat,ll.lng)||(k==='wind700'&&!(get('surface_pressure')>=700)))return null;
+ const u=get(k==='wind'?'u':'u700'),v=get(k==='wind'?'v':'v700');return finite(u)&&finite(v)?[u,v]:null;
+}
+function spawn(k){for(let i=0;i<16;i++){const x=Math.random()*mapSize.x,y=Math.random()*mapSize.y;const s=flowSample(k,x,y);if(s)return {x,y,life:(CONFIG.flow.life[0]+Math.random()*(CONFIG.flow.life[1]-CONFIG.flow.life[0]))*(.35+.65*Math.random())};}return null;}
+function pathStrokes(ctx,segments,width,color,alpha){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.globalAlpha=alpha;ctx.beginPath();for(const [x,y,nx,ny] of segments){ctx.moveTo(x,y);ctx.lineTo(nx,ny);}ctx.stroke();ctx.globalAlpha=1;}
+function tickFlow(now){
+ animation=0;if(!map||moving||document.hidden)return;
+ const active=Object.keys(flows).filter(k=>flowOn(k)&&!paused[k]);if(!active.length)return;
+ if(now-lastTick>=1000/CONFIG.flow.fps-2){
+  const dt=clamp((now-lastTick)/1000,.01,.06);lastTick=now;
+  for(const k of active){
+   const c=canvas(k),ctx=c.getContext('2d'),n=Math.round(clamp(mapSize.x*mapSize.y/CONFIG.flow.areaPerParticle,CONFIG.flow.min,CONFIG.flow.max));
+   const speed=number(k==='wind'?'flowSpeed':'speed700')*CONFIG.flow.pixelsPerKt;
+   ctx.globalCompositeOperation='destination-in';ctx.fillStyle=`rgba(0,0,0,${CONFIG.flow.fade})`;ctx.fillRect(0,0,c.width,c.height);ctx.globalCompositeOperation='source-over';ctx.lineCap='round';
+   const lines=[],colors=new Map(),a=flows[k];a.length=n;
+   for(let i=0;i<n;i++){
+    let p=a[i];if(!p||p.life<=0){a[i]=spawn(k);continue;}
+    const uv=flowSample(k,p.x,p.y);if(!uv){a[i]=null;continue;}
+    const [u,v]=uv,nx=p.x+dt*speed*u,ny=p.y-dt*speed*v;
+    const seg=[p.x,p.y,nx,ny];lines.push(seg);
+    if(k==='wind700'){const s=colorAt(Math.round(Math.hypot(u,v)/4)*4,0,80,CONFIG.upperColors).join(',');if(!colors.has(s))colors.set(s,[]);colors.get(s).push(seg);}
+    p.x=nx;p.y=ny;p.life-=dt;if(nx<0||nx>c.width||ny<0||ny>c.height)a[i]=null;
+   }
+   pathStrokes(ctx,lines,3.2,'#140d1a',.8);
+   if(k==='wind')pathStrokes(ctx,lines,1.2,'#fff',.95);else for(const [col,seg] of colors)pathStrokes(ctx,seg,1.2,`rgb(${col})`,.95);
+   present(k,c,true);
+  }
+ }
+ animation=requestAnimationFrame(tickFlow);
+}
+function ensureAnimation(){if(!animation&&!document.hidden&&!moving)animation=requestAnimationFrame(tickFlow);}
+function draw500(){
+ if(!enabled('upper500Toggle')||!layers.upper){present('upper500',null,true);return;}
+ const c=canvas('upper500'),ctx=c.getContext('2d'),{step,gridPx,barbPx,color}=CONFIG.contours;
+ ctx.clearRect(0,0,c.width,c.height);ctx.lineJoin='round';ctx.lineCap='round';ctx.globalAlpha=number('upper500Opacity')/100;
+ const query=(x,y)=>{const {lat,lng}=map.containerPointToLatLng([x,y]);return spatial(layers.upper,lat,lng);};
+ if(enabled('upper500Height')){
+  const nx=Math.ceil(c.width/gridPx),ny=Math.ceil(c.height/gridPx),values=range(ny+1,j=>range(nx+1,i=>query(i*gridPx,j*gridPx)('h500'))),lines={},labels={};
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+   const d=[values[j][i],values[j][i+1],values[j+1][i+1],values[j+1][i]];if(!d.every(finite))continue;
+   const xy=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];
+   for(let h=Math.ceil(Math.min(...d)/step)*step;h<=Math.max(...d);h+=step){const intersections=[];
+    for(let k=0;k<4;k++){const l=(k+1)%4;if((d[k]<h)===(d[l]<h))continue;const f=(h-d[k])/(d[l]-d[k]);intersections.push(xy[k].map((x,z)=>(x+(xy[l][z]-x)*f)*gridPx));}
+    for(let k=0;k+1<intersections.length;k+=2){const a=intersections[k],b=intersections[k+1];(lines[h]??=[]).push([...a,...b]);
+     if(!labels[h]){const pt=map.containerPointToLatLng(a);if(insideAZ(pt.lat,pt.lng)&&a[0]>40&&a[0]<c.width-40&&a[1]>35&&a[1]<c.height-35)labels[h]=a;}}
+   }
+  }
+  const opacity=ctx.globalAlpha;for(const seg of Object.values(lines)){pathStrokes(ctx,seg,3,'#2a1219',opacity);pathStrokes(ctx,seg,1.3,color,opacity);}
+  ctx.globalAlpha=opacity;ctx.font='bold 11px system-ui';ctx.fillStyle=color;ctx.strokeStyle='#2a1219';ctx.lineWidth=3;
+  for(const [h,[x,y]] of Object.entries(labels)){ctx.strokeText(h,x,y);ctx.fillText(h,x,y);}
+ }
+ if(enabled('upper500Wind'))for(let y=barbPx/2;y<c.height;y+=barbPx)for(let x=barbPx/2;x<c.width;x+=barbPx){
+  const get=query(x,y),u=get('u500'),v=get('v500');if(!finite(u)||!finite(v))continue;
+  let knots=Math.round(Math.hypot(u,v)/5)*5;ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(-u,v));ctx.beginPath();
+  const feathers=[];if(!knots)ctx.arc(0,0,3,0,2*Math.PI);else{ctx.moveTo(0,0);ctx.lineTo(0,-28);let z=-28;
+   while(knots>=50){feathers.push([[0,z],[10,z+4],[0,z+7]]);z+=7;knots-=50;}
+   while(knots>=10){ctx.moveTo(0,z);ctx.lineTo(9,z-4);z+=4;knots-=10;}
+   if(knots){ctx.moveTo(0,z+(z===-28?4:0));ctx.lineTo(5,z+(z===-28?2:-2));}}
+  ctx.strokeStyle='#2a1219';ctx.lineWidth=3;ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.stroke();
+  ctx.fillStyle=color;for(const f of feathers){ctx.beginPath();f.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.strokeStyle='#2a1219';ctx.stroke();ctx.fill();}ctx.restore();
+ }
+ ctx.globalAlpha=1;present('upper500',c,true);
+}
+function redraw(){
+ if(!map||moving)return;const s=map.getSize();if(!s.x||!s.y)return;
+ const p=map.containerPointToLayerPoint([0,0]),dpr=window.devicePixelRatio||1;
+ const resized=s.x!==mapSize.x||s.y!==mapSize.y;mapSize=s;
+ for(const c of Object.values(paint)){
+  L.DomUtil.setPosition(c,p);if(resized||c.width!==Math.round(s.x*dpr)||c.height!==Math.round(s.y*dpr)){c.width=Math.round(s.x*dpr);c.height=Math.round(s.y*dpr);c.style.width=`${s.x}px`;c.style.height=`${s.y}px`;}
+  c.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+ }
+ shade('temp',enabled('tempToggle')?layers.surface:null,val('shadeMode')==='gust'?'gust':'t',number('opacity')/100);
+ const ck=val('cloudMode');shade('cloud',enabled('cloudToggle')?layers[ck==='icing'?'icing':'cloud']:null,cloudKeys[ck]??'icing',number('cloudOpacity')/100);
+ blankFlows();draw500();drawLightning();ensureAnimation();
+}
+
+function metarSky(raw){
+ if(!raw)return {ceiling:NaN,vis:NaN,category:'Unreported'};
+ const report=raw.split(/\sRMK\s/)[0];
+ const ceil=[...report.matchAll(/\b(?:BKN|OVC|VV)(\d{3})/g)].map(a=>+a[1]*100);
+ const sv=report.match(/(?:^|\s)([MP])?(?:(\d+)\s+)?(\d+)(?:\/(\d+))?SM\b/);
+ let vis=sv?(+(sv[2]||0)+(+sv[3]/+(sv[4]||1))):NaN;
+ if(sv?.[1]==='M')vis-=.001;if(sv?.[1]==='P')vis+=.001;
+ if(!finite(vis)&&/\bCAVOK\b/.test(report))vis=6.21;
+ if(!finite(vis)){const m=report.match(/\b(?:\d{3}|VRB)\d{2,3}(?:G\d{2,3})?(?:KT|MPS)\s+(\d{4})(?:\s|$)/);if(m)vis=+m[1]/1609.344;}
+ const ceiling=ceil.length?Math.min(...ceil):NaN;
+ const skyKnown=ceil.length||/\b(?:CLR|SKC|NSC|NCD|CAVOK|FEW\d{3}|SCT\d{3})\b/.test(report);
+ const category=vis<1||ceiling<500?'LIFR':vis<3||ceiling<1000?'IFR':finite(vis)&&skyKnown?(vis<=5||ceiling<=3000?'MVFR':'VFR'):'Unreported';
+ return {ceiling,vis,category};
+}
+function reportWithSky(r){return {...r,...metarSky(r.raw)};}
+async function loadReports(){
+ try{
+  const data=await json(CONFIG.src.obs);if(!Array.isArray(data.data)||!data.data.length)throw Error('No IEM reports received');
+  const reports=data.data.map(r=>{
+   let code=String(r.station??'').toUpperCase();if(code.length===3)code=`K${code}`;
+   const a=airportList.find(x=>x.code===code), f=num(r.tmpf),d=num(r.dwpf);
+   return reportWithSky({code,name:a?.name||r.name||code,la:a?.la??num(r.lat),lo:a?.lo??num(r.lon),temp:(f-32)*5/9,dew:(d-32)*5/9,dir:num(r.drct),speed:num(r.sknt),gust:num(r.gust),at:time(r.utc_valid),raw:r.raw||'',source:CONFIG.stationsSource});
+  }).filter(r=>r.code&&finite(r.la)&&finite(r.lo)&&finite(r.at));
+  if(!reports.length||!reports.some(r=>Date.now()-r.at<=CONFIG.age.report*min))throw Error('IEM reports absent or stale');
+  return {reports,source:CONFIG.stationsSource,valid:Math.max(...reports.map(r=>r.at))};
+ }catch{
+  const results=await Promise.allSettled(airportList.map(async a=>{
+   const d=await json(`${CONFIG.src.nws}/stations/${a.code}/observations/latest`),p=d.properties;
+   const speed=x=>{const n=num(x?.value),u=x?.unitCode||'';return u.endsWith('km_h-1')?n/1.852:u.endsWith('m_s-1')?n*1.943844:u.endsWith('mi_h-1')?n/1.15078:u.endsWith(':kt')?n:NaN;};
+   return reportWithSky({...a,at:time(p.timestamp),temp:num(p.temperature?.value),dew:num(p.dewpoint?.value),speed:speed(p.windSpeed),gust:speed(p.windGust),dir:num(p.windDirection?.value),raw:p.rawMessage||'',source:'NWS METAR'});
+  }));
+  const reports=results.filter(r=>r.status==='fulfilled'&&finite(r.value.at)).map(r=>r.value);
+  if(!reports.length)throw Error('IEM and NWS observations unavailable');
+  return {reports,source:'NWS METAR',valid:Math.max(...reports.map(r=>r.at))};
+ }
+}
+function latestReports(){return live.obs?.value?.reports||[];}
+function obsAtFrame(){return frame==null?latestReports():nearestReports(frame);}
+const ageText=(at,t=Date.now())=>finite(at)?`${stamp(at)} · ${Math.max(0,Math.floor((t-at)/min))} min ago`:'Report time unavailable';
+const fresh=(r,t=Date.now())=>r&&finite(r.at)&&r.at<=t+2*min&&t-r.at<=CONFIG.age.report*min;
+const gustText=r=>finite(r?.gust)?`${Math.round(r.gust)} kt`:'Not reported';
+function stationCard(a,r){
+ const node=el('div',`station${a.code===home.code?' home-station':''}`),top=el('div','stationtop'),identity=el('div'),button=el('button','stationid',a.code);
+ button.type='button';button.addEventListener('click',()=>locate(a));identity.append(button,el('div','stationname',a.name));
+ top.append(identity,el('div','stationtemp',fmtT(r?.temp)));node.append(top,el('div','obsdetail',r?(r.speed>0&&finite(r.dir)?`${deg(r.dir)} / ${Math.round(r.speed)} kt`:windText(r.speed,r.dir)):'Wind not reported'));
+ const gust=el('div','gust','Gusts: ');gust.append(el('strong',null,gustText(r)));node.append(gust,el('div','obsdetail',r?ageText(r.at)+(fresh(r)?'':' · Stale'):'No report available'));
+ if(r&&finite(r.vis))node.append(el('div','obsdetail',`Visibility ${r.vis.toFixed(1)} SM${finite(r.ceiling)?` · Ceiling ${r.ceiling.toLocaleString()} ft AGL`:''}`));
+ node.append(el('span','flight',r?`${r.source} · ${r.category}`:'METAR unavailable'));
+ const raw=el('details');raw.append(el('summary','obsdetail','Raw METAR'),el('p','raw',r?.raw||'Raw report unavailable.'));node.append(raw);return node;
+}
+let obsUiKey='', markerKey='';
+function drawStations(){
+ const reports=latestReports(),s=live.obs,t=Date.now(),recent=reports.filter(r=>fresh(r,t)).length;
+ const allReports=obsAtFrame(),fk=`${frame}:${s?.ok}:${enabled('obsToggle')}:${Math.floor(t/min)}`;
+ if(map&&markerKey!==fk){markerKey=fk;group.obs.clearLayers();if(enabled('obsToggle')&&(frame==null||allReports.length)){
+  const lookup=new Map(allReports.map(r=>[r.code,r]));
+  for(const a of [...airportList,...allReports.filter(r=>!airportList.some(q=>q.code===r.code))]){
+   const isWatched=airportList.some(x=>x.code===a.code);const marker=L.circleMarker([a.la,a.lo],{pane:a.code===home.code?'home':'airfields',radius:isWatched?5:3.5,weight:2,color:fresh(lookup.get(a.code),target())?'#f3d58a':'#e4ad68',fillColor:'#260f16',fillOpacity:1,bubblingMouseEvents:false});
+   marker.on('click',()=>pointPopup(L.latLng(a.la,a.lo),a));marker.addTo(group.obs);
+  }
+ }}
+ const key=`${s?.ok}:${s?.error}:${val('units')}:${Math.floor(t/min)}`;
+ if(obsUiKey!==key){obsUiKey=key;
+  const root=$('stations'),opened=new Set(qa('.station',root).filter(x=>q('details',x)?.open).map(x=>q('.stationid',x).textContent));
+  root.replaceChildren(...airportList.map(a=>{const card=stationCard(a,reports.find(x=>x.code===a.code));q('details',card).open=opened.has(a.code);return card;}));
+  const r=reports.find(x=>x.code===home.code),p=el('p','home-current',r?`${fmtT(r.temp)} · ${windText(r.speed,r.dir)}`:'Observation unavailable');
+  $('homeObservation').replaceChildren(p,el('p','forum-note',r?`${r.source} · ${ageText(r.at)} · Gust ${gustText(r)}`:'No KLUF METAR received.'));
+  txt('homeLimitsTime',r?ageText(r.at):'No report time available');
+  const canCheck=fresh(r)&&finite(r?.gust),hit=canCheck&&r.gust>=CONFIG.gustLimit;
+  const limit=el('div',hit?'limit-hit':canCheck?'forum-note':'limit-unknown');limit.append(el('strong',null,`${CONFIG.gustLimit} KT GUST`),el('p',null,!canCheck?`${!r?'No report':!fresh(r)?'Report is stale':'Gust not reported'}; cannot check.`:hit?`${gustText(r)} · Limit reached`:`${gustText(r)} · Below limit`));$('homeLimitChecks').replaceChildren(limit);
+ }
+ status('obsStatus',recent>0&&!s?.error, s?.error?'METAR refresh failed · see surface legend':s?.ok?`${s.value.source} · ${recent} recent reports · checked ${stamp(s.ok)}`:'Loading METARs…');
+ txt('mapStatus',frame==null?info('obs',s?.value?.source||'IEM / NWS',`${recent} fresh · stale markers remain visible`):allReports.length?`Recorded METARs · valid as of ${stamp(frame)}`:'No station snapshot for this time.');
+}
+function locate(a){if(!map)return;map.setView([a.la,a.lo],Math.max(10,map.getZoom()),{animate:false});pointPopup(L.latLng(a.la,a.lo),a);}
+async function radarMeta(){const d=await json(CONFIG.src.radarMeta),valid=oneOfDate(d.meta?.valid);if(!finite(valid))throw Error('No scan timestamp');return {valid};}
+const utcScan=t=>new Date(t).toISOString().slice(0,16).replace(/\D/g,'');
+const radarUrl=t=>CONFIG.src.radarTile.replace('{scan}',utcScan(t));
+function radarAt(){const t=live.radar?.value?.valid;
+ if(frame==null)return finite(t)&&Math.abs(Date.now()-t)<=CONFIG.age.radar*min?t:NaN;
+ if(!finite(t))return frame<Date.now()-5*min?Math.floor(frame/(5*min))*5*min:NaN;
+ const r=Math.min(t,Math.floor(frame/(5*min))*5*min);return frame-r<=CONFIG.age.radar*min?r:NaN;
+}
+function tile(k,url,opt){
+ const state=image[k]={key:opt.key,ready:false,error:false,requested:Date.now()};
+ const o={...opt};delete o.key;
+ state.layer=L.tileLayer(url,o);
+ state.layer.on('loading',()=>{state.haveTile=false;state.hadError=false;});
+ state.layer.on('tileload',()=>{state.haveTile=true;state.ready=true;state.error=false;requestRender();});
+ state.layer.on('tileerror',()=>{state.hadError=true;});
+ state.layer.on('load',()=>{state.error=state.hadError&&!state.haveTile;state.ready=!!state.haveTile;requestRender();});
+ state.layer.addTo(map);return state;
+}
+function removeImage(k){if(image[k]){map.removeLayer(image[k].layer);delete image[k];}}
+function loadImage(url,cors){return new Promise((res,rej)=>{const img=new Image();if(cors)img.crossOrigin='anonymous';const timer=setTimeout(()=>{img.onload=img.onerror=null;rej(Error('Image timeout'));},CONFIG.timeout*1000);img.onload=()=>{clearTimeout(timer);res(img);};img.onerror=()=>{clearTimeout(timer);rej(Error('Image unavailable'));};img.src=url;});}
+let palette=null,palettePending=false,paletteAttempt=0;
+function radarPalette(){
+ if(palette||palettePending||Date.now()-paletteAttempt<CONFIG.retryMinutes*min)return;palettePending=true;paletteAttempt=Date.now();
+ loadImage(CONFIG.src.radarPalette,true).then(img=>{
+  const c=el('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const cx=c.getContext('2d');cx.drawImage(img,0,0);if(c.height!==256)return;
+  const pixels=cx.getImageData(Math.floor(c.width/2),0,1,256).data;
+  const rgb=i=>[pixels[i*4],pixels[i*4+1],pixels[i*4+2]].join(',');
+  const reverse=rgb(254)==='133,113,143';if(!reverse&&rgb(1)!=='133,113,143')return;
+  palette=new Map();for(let i=1;i<256;i++){const key=rgb(reverse?255-i:i);if(!palette.has(key))palette.set(key,[]);palette.get(key).push(-32+(i-1)/2);}
+ }).catch(()=>{}).finally(()=>{palettePending=false;});
+}
+async function radarReading(ll,t){
+ if(!palette||!finite(t)||!map)return '';
+ const z=clamp(Math.round(map.getZoom()),0,8),p=map.project(ll,z),x=Math.floor(p.x/256),y=Math.floor(p.y/256);
+ try{
+  const img=await loadImage(radarUrl(t).replace('{z}',z).replace('{x}',x).replace('{y}',y),true);
+  const c=el('canvas');c.width=c.height=1;const cx=c.getContext('2d');cx.drawImage(img,Math.floor(p.x-x*256),Math.floor(p.y-y*256),1,1,0,0,1,1);
+  const [r,g,b,a]=cx.getImageData(0,0,1,1).data,d=palette.get([r,g,b].join(','));
+  return a&&d?.length===1?`Radar: ${d[0]} dBZ`:'';
+ }catch{return '';}
+}
+async function satelliteMeta(mode){
+ const [channel]=CONFIG.satellite[mode];const d=await json(CONFIG.src.goesMeta.replaceAll('{channel}',channel)),valid=oneOfDate(d.meta?.valid);
+ if(!finite(valid))throw Error('No satellite timestamp');if(Math.abs(Date.now()-valid)>CONFIG.age.satellite*min)throw Error('Satellite timestamp is stale');return {valid};
+}
+function wms(k,mode,meta){
+ const size=map.getSize(),bounds=map.getBounds(),projection=L.CRS.EPSG3857;
+ const sw=projection.project(bounds.getSouthWest()),ne=projection.project(bounds.getNorthEast());
+ const href=withQuery(CONFIG.src.goesWms,{SERVICE:'WMS',REQUEST:'GetMap',VERSION:'1.1.1',LAYERS:CONFIG.satellite[mode][1],STYLES:'',SRS:'EPSG:3857',BBOX:[sw.x,sw.y,ne.x,ne.y],WIDTH:size.x,HEIGHT:size.y,FORMAT:'image/png',TRANSPARENT:'TRUE',TIME:new Date(meta.valid).toISOString()});
+ const layer=L.imageOverlay(href,bounds,{pane:'radar',opacity:number('satelliteOpacity')/100,interactive:false,zIndex:1});
+ const entry=image.satellite={key:k,layer,ready:false,error:false,mode,valid:meta.valid,wms:true,requested:Date.now()};
+ layer.once('load',()=>{entry.ready=true;requestRender();});layer.once('error',()=>{entry.error=true;requestRender();});layer.addTo(map);
+}
+function drawImages(){
+ if(!map||moving)return;
+ const valid=enabled('radarToggle')?radarAt():NaN,k=finite(valid)?String(valid):null;
+ if(!k)removeImage('radar');else if(k!==image.radar?.key||frame==null&&(image.radar.error||!image.radar.ready)&&Date.now()-image.radar.requested>=CONFIG.interval.radar*min){removeImage('radar');tile('radar',radarUrl(valid),{key:k,pane:'radar',zIndex:2,tms:false,maxNativeZoom:8,opacity:number('radarOpacity')/100});radarPalette();}
+ image.radar?.layer.setOpacity(number('radarOpacity')/100);
+ const mode=val('satelliteMode'),s=live[`sat-${mode}`];
+ if(mode==='off'){removeImage('satellite');return;}
+ if(image.satellite&&image.satellite.mode!==mode)removeImage('satellite');
+ const meta=frame==null?s?.value:snapshots[`sat-${mode}`]?.findLast(v=>v.valid<=frame&&frame-v.valid<CONFIG.age.satellite*min)?.value;
+ const freshMeta=meta&&finite(meta.valid)&&Math.abs(target()-meta.valid)<=CONFIG.age.satellite*min;
+ if(freshMeta&&mode!=='vis'){
+  const size=map.getSize(),current=`${mode}:${meta.valid}:${map.getBounds().toBBoxString()}:${size.x}:${size.y}`;
+  const failed=(image.satellite?.error&&image.satellite.key===current)||image.satellite?.failedKey===current;
+  if(!failed){if(image.satellite?.key!==current){removeImage('satellite');wms(current,mode,meta);}
+   image.satellite?.layer.setOpacity(number('satelliteOpacity')/100);return;
+  }
+ }
+ if(frame==null&&s?.loading&&!meta)return;
+ const [,,layer,max]=CONFIG.satellite[mode];
+ if(!layer){if(frame!=null&&!freshMeta)removeImage('satellite');return;}
+ const metadata=live.gibs?.value?.times?.[layer],t=frame==null?metadata?.valid:gibsHistory(metadata,frame);
+ if(frame!=null&&!finite(t)){removeImage('satellite');return;}
+ const bucket=Math.floor(Date.now()/(CONFIG.interval.satellite*min)),id=`nasa:${mode}:${frame==null?bucket:t}`;
+ if(image.satellite?.key!==id){
+  const failedKey=image.satellite?.wms&&image.satellite.error?image.satellite.key:image.satellite?.failedKey;removeImage('satellite');
+  const when=frame==null?'default':new Date(t).toISOString().replace('.000Z','Z');
+  const st=tile('satellite',`${CONFIG.src.gibs}/${layer}/default/${when}/GoogleMapsCompatible_Level${max}/{z}/{y}/{x}.png`,{key:id,pane:'radar',zIndex:1,maxNativeZoom:max,opacity:number('satelliteOpacity')/100});st.mode=mode;st.failedKey=failedKey;st.valid=t;
+ }
+ if(frame==null&&finite(t))image.satellite.valid=t;
+ image.satellite?.layer.setOpacity(number('satelliteOpacity')/100);
+}
+async function gibsTimes(){
+ const text=await json(`${CONFIG.src.gibs}/1.0.0/WMTSCapabilities.xml`,'text'),doc=new DOMParser().parseFromString(text,'application/xml'),get=(n,k)=>[...n.children].filter(x=>x.localName===k);
+ const keys=Object.values(CONFIG.satellite).map(x=>x[2]).filter(Boolean),times={};
+ for(const layer of doc.getElementsByTagNameNS('*','Layer')){
+  const k=get(layer,'Identifier')[0]?.textContent;if(!keys.includes(k))continue;
+  const dim=get(layer,'Dimension').find(x=>get(x,'Identifier')[0]?.textContent.toLowerCase()==='time');if(!dim)continue;
+  const raw=get(dim,'Default')[0]?.textContent.trim(),valid=raw?.includes('T')?time(raw):NaN;
+  times[k]={valid,windows:get(dim,'Value').flatMap(n=>n.textContent.trim().split(',')).map(x=>x.trim()).filter(Boolean)};
+ }
+ if(!Object.keys(times).length)throw Error('GOES time metadata unavailable');
+ return {times};
+}
+function gibsHistory(meta,when){
+ if(!meta)return NaN;let best=-Infinity;
+ for(const v of meta.windows){const [a,b,step]=v.split('/');if(!a.includes('T'))continue;
+  const from=time(a),to=time(b),m=step?.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if(m&&finite(from)&&finite(to)&&from<=when){const ms=(+(m[1]||0)*3600+ +(m[2]||0)*60+ +(m[3]||0))*1000;if(ms)best=Math.max(best,from+Math.floor((Math.min(when,to)-from)/ms)*ms);}
+  else if(!b&&from<=when)best=Math.max(best,from);
+ }
+ return when-best<=CONFIG.age.satellite*min?best:NaN;
+}
+
+async function loadLightning(){
+ const raw=await json(withQuery(CONFIG.src.lightning,{bbox:bounding.join(','),minutes:CONFIG.age.lightning,limit:20000}));if(!Array.isArray(raw.features))throw Error('Invalid lightning response');
+ const now=Date.now(),flashes=[];let undated=0;
+ for(const f of raw.features){const p=f.properties||{},c=f.geometry?.coordinates;if(f.geometry?.type!=='Point'||!finite(c[0])||!finite(c[1]))continue;
+  const t=time(p.timestamp??p.time??p.valid??p.datetime??p.observed_at??p.flash_time??p.start_time??p.date??p.utc);
+  if(!finite(t)){undated++;continue;}if(t>now+min||now-t>CONFIG.age.lightning*min)continue;flashes.push({lo:c[0],la:c[1],at:t});}
+ if(undated&&!flashes.length)throw Error('Flash timestamps unavailable');
+ return {flashes,valid:flashes.length?Math.max(...flashes.map(f=>f.at)):now};
+}
+function currentLightning(){const t=target(),f=snapshot('lightning');return f?.flashes?.filter(x=>x.at<=t&&t-x.at<CONFIG.age.lightning*min)||[];}
+function drawLightning(){
+ if(!enabled('glmToggle')){present('lightning',null,false);return;}
+ const c=canvas('lightning'),ctx=c.getContext('2d'),r=number('glmSize'),now=target(),sets=[[],[],[]],colors=['#ffb454','#ee84ce','#9181ef'];ctx.clearRect(0,0,c.width,c.height);
+ for(const a of currentLightning()){const {x,y}=map.latLngToContainerPoint([a.la,a.lo]);if(x<0||x>c.width||y<0||y>c.height)continue;const s=sets[Math.min(2,Math.floor((now-a.at)/(5*min)))];s.push([x-r,y,x+r,y],[x,y-r,x,y+r]);}
+ sets.forEach((seg,i)=>{pathStrokes(ctx,seg,2.75,'#251019',number('glmOpacity')/100);pathStrokes(ctx,seg,1.4,colors[i],number('glmOpacity')/100);});present('lightning',c,false);
+}
+const zoneCache=new Map();
+function featureList(r){if(!Array.isArray(r.features))throw Error(r.error?.message||'Invalid feature response');return r.features;}
+async function loadAlerts(params){return {features:featureList(await json(withQuery(`${CONFIG.src.nws}/alerts/active`,params))),valid:Date.now()};}
+async function zone(url){
+ if(!url.startsWith(`${CONFIG.src.nws}/zones/`))return null;
+ if(!zoneCache.has(url))zoneCache.set(url,json(url).then(d=>d.geometry).catch(()=>{zoneCache.delete(url);return null;}));
+ return zoneCache.get(url);
+}
+let alertMapData={};
+async function fillZones(a){
+ const names=[...new Set(a.features.flatMap(f=>f.geometry?[]:(f.properties?.affectedZones||[])))];
+ const vals=await Promise.all(names.map(async u=>[u,await zone(u)]));return Object.fromEntries(vals);
+}
+function kind(f){const event=f.properties?.event||'';return /warning/i.test(event)?'warning':/watch/i.test(event)?'watch':/advisory/i.test(event)?'advisory':'other';}
+const alertStyle={warning:['#ff626c',null],watch:['#ffd166','8 5'],advisory:['#73d9fa','1 6'],other:['#cc9aff','8 4 1 4']};
+const alertFilter=new Map(),alertShown=new Map(),alertId=f=>f.id??f.properties?.id??f.properties?.event;
+const visibleAlert=f=>enabled('alertsToggle')&&alertFilter.get(f.properties?.event)!==false&&alertShown.get(alertId(f))!==false;
+function currentAlerts(k='alerts',history=true){const source=history?snapshot(k):live[k]?.value,t=history?target():Date.now();return (source?.features||[]).filter(f=>{const p=f.properties??{},end=time(p.ends??p.expires);return (!finite(end)||end>t)&&(!finite(time(p.effective))||time(p.effective)<=t);});}
+function alertCard(f,withSwitch=true){
+ const p=f.properties||{},d=el('details',`alert-card ${kind(f)}`),id=alertId(f);d.open=true;d.dataset.alertId=id;
+ d.append(el('summary',null,p.event||'Weather alert'));
+ if(withSwitch){
+  const label=el('label','alert-switch'),input=el('input');input.type='checkbox';input.checked=alertShown.get(id)!==false;label.append(input,el('span',null,'Shown on map'));
+  d.classList.toggle('map-hidden',!visibleAlert(f));input.addEventListener('change',()=>{alertShown.set(id,input.checked);refreshAlertSwitches();drawAlertMap();});d.append(label);
+ }
+ d.append(el('p',null,p.headline||'Headline not supplied.'),el('p','forum-note',`${p.senderName||'NWS'} · ${p.severity||'Severity unreported'} · Expires ${stamp(time(p.expires))}`),el('p','forum-note',p.areaDesc||'Area not supplied.'),el('h4',null,'Alert discussion'),el('div','alert-text',p.description||'No discussion provided.'),el('h4',null,'Recommended action'),el('div','alert-text',p.instruction||'See official alert guidance.'));
+ return d;
+}
+function alertGeometry(f){if(f.geometry)return f.geometry;const a=(f.properties?.affectedZones||[]).map(k=>alertMapData[k]).filter(Boolean);return a.length?{type:'GeometryCollection',geometries:a}:null;}
+function drawAlertMap(){
+ if(!map)return;group.alerts.clearLayers();if(!enabled('alertsToggle'))return;
+ for(const f of currentAlerts().filter(visibleAlert)){
+  const g=alertGeometry(f);if(!g)continue;const [color,dashArray]=alertStyle[kind(f)];
+  L.geoJSON(g,{pane:'alerts',interactive:false,style:{color,dashArray,weight:3.5,fillOpacity:.08}}).addTo(group.alerts);
+ }
+}
+function refreshAlertSwitches(){
+ const pool=[...currentAlerts('alerts',false),...currentAlerts('homeAlerts',false)];
+ for(const c of qa('.alert-card[data-alert-id]')){const f=pool.find(a=>alertId(a)===c.dataset.alertId);if(!f)continue;const i=q('input',c);if(i)i.checked=alertShown.get(alertId(f))!==false;c.classList.toggle('map-hidden',!visibleAlert(f));}
+ for(const i of qa('input[data-alert-filter]'))i.checked=alertFilter.get(i.dataset.alertFilter)!==false;
+ txt('alertFilterNote',enabled('alertsToggle')?'Filters apply only to the map.':'Weather alert overlay is off.');
+}
+let alertUIKey='';
+function drawAlertUI(){
+ const a=currentAlerts('alerts',false),h=currentAlerts('homeAlerts',false),s=live.alerts,hs=live.homeAlerts;
+ const key=`${s?.ok}:${hs?.ok}:${a.map(alertId)}:${h.map(alertId)}`;
+ if(key!==alertUIKey){alertUIKey=key;
+  for(const [root,features] of [['alertList',a],['homeAlertList',h]]){
+   const parent=$(root),closed=new Set(qa('details:not([open])',parent).map(d=>d.dataset.alertId));parent.replaceChildren(...features.map(x=>{const d=alertCard(x);d.open=!closed.has(d.dataset.alertId);return d;}));
+  }
+  const filters=$( 'alertTypeFilters');filters.replaceChildren(...[...new Set(a.map(x=>x.properties?.event).filter(Boolean))].sort().map(event=>{const l=el('label','switch-label'),i=el('input');i.type='checkbox';i.dataset.alertFilter=event;l.append(i,document.createTextNode(event));i.addEventListener('change',()=>{alertFilter.set(event,i.checked);refreshAlertSwitches();drawAlertMap();});return l;}));
+ }
+ const check=(x,n,name)=>x?.error?(x?.ok?`${name} refresh failed · last checked ${stamp(x.ok)}`:`${name} unavailable.`):x?.ok?`${n===0?'No active alerts':n+' active alert'+(n===1?'':'s')} · checked ${stamp(x.ok)}`:'Checking alerts…';
+ txt('alertStatus',check(s,a.length,'Arizona alerts'));txt('homeAlertStatus',check(hs,h.length,'KLUF alerts'));
+ refreshAlertSwitches();
+}
+function reverseSig(g){if(g.type==='GeometryCollection')return {...g,geometries:g.geometries.map(reverseSig)};
+ const alreadyXY=eachCoord(g,([a,b])=>Math.abs(a)>90&&Math.abs(b)<=90);if(alreadyXY)return g;
+ const flip=c=>typeof c[0]==='number'?[c[1],c[0],...c.slice(2)]:c.map(flip);return {...g,coordinates:flip(g.coordinates)};}
+const sigStart=p=>time(p.start??p.startTime??p.validTimeFrom),sigEnd=p=>time(p.end??p.endTime??p.validTimeTo);
+async function loadSigmet(){
+ const d=await json(`${CONFIG.src.nws}/aviation/sigmets`);
+ const features=featureList(d).filter(f=>f.geometry).map(f=>({...f,geometry:reverseSig(f.geometry)})).filter(f=>touchesBox(f.geometry,bounding));
+ return {features,valid:Date.now()};
+}
+function currentSigmets(isLive=false){const val=isLive?live.sigmet?.value:snapshot('sigmet'),t=isLive?Date.now():target();return (val?.features||[]).filter(f=>sigStart(f.properties||{})<=t&&sigEnd(f.properties||{})>t);}
+function sigLabel(f){const p=f.properties||{};return `SIGMET${p.atsu?' '+p.atsu:''}${p.sequence?' '+p.sequence:''}`;}
+function sigPhen(f){const ph=f.properties?.phenomenon;return typeof ph==='string'&&ph?ph.split('/').filter(Boolean).pop().replace(/[-_]+/g,' '):'Convective or other hazard, see the official text';}
+function drawSigmet(){
+ const active=enabled('sigmetToggle'),latest=active?currentSigmets(true):[],features=active?currentSigmets():[];
+ txt('aviationStatus',active?(live.sigmet?.error?'SIGMET feed unavailable. See official products.':live.sigmet?.value?`${latest.length} active SIGMET${latest.length===1?'':'s'} intersect Arizona bounds.`:'Loading SIGMETs…'):'SIGMET overlay is off.');
+ const root=$('aviationList'),key=`${active}:${live.sigmet?.ok}:${latest.map(sigLabel)}`;
+ if(root.dataset.key!==key){root.dataset.key=key;root.replaceChildren(...latest.map(f=>{
+  const d=el('details','alert-card'),p=f.properties||{},body=el('div','aviation-card');body.append(el('p',null,sigPhen(f)),el('p','forum-note',`Valid ${stamp(sigStart(p))} to ${stamp(sigEnd(p))} local`),link(CONFIG.src.sigmet,'Official AWC SIGMETs ↗'));d.append(el('summary',null,sigLabel(f)),body);return d;
+ }));}
+ if(map){group.sigmet.clearLayers();for(const f of features)L.geoJSON(f,{pane:'alerts',interactive:false,style:{color:'#ff6577',weight:4,fill:false}}).addTo(group.sigmet);}
+}
+async function loadAir(type){
+ const [service,where]=CONFIG.air[type],size=CONFIG.airPageSize,base=`${CONFIG.src.faa}/${service}/FeatureServer/0/query`,features=[];
+ for(let offset=0;;offset+=size){
+  const d=await json(withQuery(base,{f:'geojson',where,geometry:bounding.join(','),geometryType:'esriGeometryEnvelope',spatialRel:'esriSpatialRelIntersects',inSR:4326,outSR:4326,outFields:'*',resultRecordCount:size,resultOffset:offset,returnGeometry:'true',orderByFields:'OBJECTID'}));
+  const batch=featureList(d);features.push(...batch.filter(f=>eachCoord(f.geometry,([x,y])=>insideAZ(y,x))));
+  if(batch.length<size&&!d.properties?.exceededTransferLimit&&!d.exceededTransferLimit)break;if(!batch.length||offset>=size*19)throw Error('FAA pagination incomplete');
+ }
+ return {features,valid:Date.now()};
+}
+function props(f){return Object.fromEntries(Object.entries(f.properties||{}).map(([k,v])=>[k.toUpperCase(),v]));}
+function airStyle(type,f){
+ const p=props(f),s=String(p.CLASS??p.CLASS_CODE??'').trim().toUpperCase().replace(/^CLASS\s+/,''),typ=String(p.TYPE_CODE??p.TYPE??'');
+ const mk=(c,weight,dashArray=null)=>({color:c,weight,dashArray,fill:false,opacity:.96});
+ if(type==='rules')return enabled('sfraToggle')?mk('#72d4be',2,'10 5'):null;
+ if(type==='special')return enabled('suaToggle')?(/^(R|P|RESTRICTED|PROHIBITED)(?:$|[-_ ])/i.test(typ)?mk('#ff9d6b',2.1):mk('#ffd984',2,'4 4')):null;
+ if(s.startsWith('E'))return enabled('classEToggle')?mk('#c396d8',1.6):null;
+ return enabled('classToggle')?({B:mk('#69b8ff',2.8),C:mk('#ee8be9',2),D:mk('#7fa7ff',2,'6 4')})[s]:null;
+}
+function airReading(f){const p=props(f),name=p.NAME??p.IDENT??p.LOCAL_NAME??p.TYPE_CODE??'Airspace';
+ const alt=(base)=>{const v=p[`${base}_VAL`]??p[`${base}_ALT`]??p[base],u=p[`${base}_UOM`]??'',r=p[`${base}_CODE`]??p[`${base}_REF`]??'';return v==null?r||'not available':[v,u,r].filter(x=>x!=='').join(' ');};
+ return `${name}: ${alt('LOWER')} to ${alt('UPPER')}`;}
+let airVisible=[],airDrawKey='';
+function drawAir(){
+ if(!map)return;const keys=Object.keys(CONFIG.air),state=keys.map(k=>live[k]?.ok),key=`${state}:${['classToggle','classEToggle','suaToggle','sfraToggle'].map(enabled)}`;
+ if(key===airDrawKey)return;airDrawKey=key;group.air.clearLayers();airVisible=[];
+ for(const k of keys)for(const f of live[k]?.value?.features||[]){const style=airStyle(k,f);if(style){airVisible.push(f);L.geoJSON(f,{pane:'airspace',style,interactive:false}).addTo(group.air);}}
+}
+async function loadBorder(k){const d=await json(CONFIG.src.borders+CONFIG.borders[k]);return {features:featureList(d).filter(f=>touchesBox(f.geometry,boundsBox(CONFIG.bboxPad))),valid:Date.now()};}
+const borderKeys={state:['stateBorderToggle','stateBorderColor','stateBorderKey'],country:['countryBorderToggle','countryBorderColor','countryBorderKey']};
+const drawnBorder={};
+function drawBorders(){
+ if(!map)return;for(const [k,[toggle,color,key]] of Object.entries(borderKeys)){
+  $(key).style.color=val(color);$(key).style.borderTopWidth=`${number('borderWidth')}px`;
+  const id=`${live[k]?.ok}:${enabled(toggle)}:${val(color)}:${val('borderWidth')}`;if(drawnBorder[k]===id)continue;drawnBorder[k]=id;group[k].clearLayers();
+  if(enabled(toggle)&&live[k]?.value){const o={pane:'borders',interactive:false},data={type:'FeatureCollection',features:live[k].value.features};
+   L.geoJSON(data,{...o,style:{weight:number('borderWidth')+2,color:'#1b1117',opacity:.95}}).addTo(group[k]);
+   L.geoJSON(data,{...o,style:{weight:number('borderWidth'),color:val(color),opacity:.95}}).addTo(group[k]);}
+ }
+}
+let officeInfo=null;
+async function loadAFD(){
+ if(!officeInfo){
+  const result=await json(`${CONFIG.src.nws}/points/${home.la},${home.lo}`),cwa=result.properties?.cwa;if(!/^[A-Z]{3}$/.test(cwa??''))throw Error('Forecast office not returned');
+  let name=`NWS ${cwa}`;try{const o=await json(`${CONFIG.src.nws}/offices/${cwa}`);name=o.name||name;}catch{/* Office code still identifies the forecast office. */}
+  officeInfo={cwa,name};
+ }
+ const {cwa,name}=officeInfo,d=await json(`${CONFIG.src.nws}/products/types/AFD/locations/${cwa}`), latest=[...(d['@graph']||[])].sort((a,b)=>time(b.issuanceTime)-time(a.issuanceTime))[0];
+ if(!latest)throw Error('No discussion returned');
+ const id=String(latest.id||latest['@id']||'').split('/').pop();if(!id)throw Error('Missing discussion identifier');
+ const a=await json(`${CONFIG.src.nws}/products/${encodeURIComponent(id)}`);if(!a.productText)throw Error('Discussion text unavailable');
+ return {cwa,name,product:a.productText,valid:time(a.issuanceTime??latest.issuanceTime)};
+}
+let afdRendered='';
+function drawAFD(){
+ const s=live.afd,d=s?.value,name=d?.name||officeInfo?.name||'National Weather Service';
+ status('afdStatus',!!d&&!s?.error,s?.error?'Latest forecast discussion unavailable.':d?`Issued ${stamp(d.valid)}`:'Loading forecast discussion…',`03 / ${name.toUpperCase()}`);
+ const head=q('.panelhead',$('discussionPanel'));q('h2',head).textContent=d?`Area Forecast Discussion · ${name}`:'Area Forecast Discussion';
+ if(d)q('a',head).href=withQuery(CONFIG.src.afd,{site:d.cwa,issuedby:d.cwa,product:'AFD'});
+ const raw=$('afdFormat').getAttribute('aria-pressed')==='true',key=`${s?.ok}:${s?.error}:${raw}`;
+ if(afdRendered===key)return;afdRendered=key;const panel=$('discussion');panel.classList.toggle('afd-raw',raw);
+ if(!d){panel.textContent=s?.error?'Forecast discussion unavailable. Use the official link.':'Connecting…';return;}
+ if(raw){panel.textContent=d.product;return;}
+ const sections=d.product.trim().split(/\n\s*\n|\n(?=\.[A-Z][A-Z /-]{2,}\.\.\.)/),parts=[];
+ for(const s of sections){const cleaned=s.trim();if(!cleaned||/^(?:&&|\$\$)$/.test(cleaned))continue;
+  const lines=cleaned.split('\n');if(/^\.[A-Z][A-Z /-]+\.\.\./.test(lines[0]))parts.push(el('h3','afd-section',lines.shift().replace(/^\./,'').replace(/\.\.\.$/,'')));
+  const p=lines.join('\n').replace(/^(?:&&|\$\$)\s*$/gm,'').trim();if(!p)continue;
+  parts.push(el('p',/\S {3,}\S|\n[ \t]{2,}\S/.test(p)?'afd-table':null,/\S {3,}\S|\n[ \t]{2,}\S/.test(p)?p:p.replace(/\s*\n\s*/g,' ')));
+ }
+ panel.replaceChildren(...parts);
+}
+
+const chips=[['obsToggle','Stations'],['tempToggle',()=>val('shadeMode')==='gust'?'Surface gusts':'Temperature'],['windToggle','Surface wind'],['radarToggle','Radar'],['satelliteMode',()=>({ir:'Clean LWIR',vis:'True color',wv:'Water vapor'})[val('satelliteMode')]],['wind700Toggle','700 mb wind'],['upper500Toggle','500 mb'],['cloudToggle',()=>val('cloudMode')==='icing'?'Icing composite':'Clouds'],['glmToggle','Lightning'],['alertsToggle','Weather alerts'],['sigmetToggle','SIGMETs']];
+let view='surface', tab='weather', chipKey='';
+const cards=qa('.overlay-card').map(n=>[n,n.parentElement]);
+const tabButtons=qa('[data-layer-tab]');
+function viewControls(){
+ const search=val('layerSearch').trim().toLowerCase(),results=$('layerSearchResults');let n=0;
+ const restoreOrder=!search&&results.children.length>0;
+ for(const [card,parent] of cards){
+  const tests=qa('.layer-primary input,.layer-primary select',card);
+  const active=tests.some(x=>enabled(x.id));card.classList.toggle('is-active',active);q('.layer-state',card).textContent=active?'Enabled':'Off';
+  if(search){const t=card.textContent.toLowerCase();if(search.split(/\s+/).every(w=>t.includes(w))){if(card.parentElement!==results)results.append(card);card.hidden=false;n++;}else card.hidden=true;}
+  else{if(restoreOrder)parent.append(card);card.hidden=false;}
+ }
+ for(const b of tabButtons){const selected=b.dataset.layerTab===tab;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;show(b.getAttribute('aria-controls'),!search&&selected);}
+ show('layerSearchStatus',!!search);show('layerSearchResults',!!search&&n>0);
+ if(search)txt('layerSearchStatus',n?`${n} matching layer${n===1?'':'s'}`:'No matching layers.');
+ const list=chips.filter(([k])=>enabled(k)).map(([k,v])=>[k,typeof v==='function'?v():v]);
+ const next=JSON.stringify(list);if(chipKey!==next){chipKey=next;
+  $('activeLayerChips').replaceChildren(...list.map(([id,name])=>{const b=el('button',null,name),x=el('span',null,'×');b.type='button';b.setAttribute('aria-label',`Turn off ${name}`);x.setAttribute('aria-hidden','true');b.append(x);b.addEventListener('click',()=>{if($(id).type==='checkbox')$(id).checked=false;else $(id).value='off';changed();});return b;}));
+ }
+ txt('activeLayerCount',`${list.length} enabled`);show('activeLayerEmpty',!list.length);
+ txt('activeViewLabel',CONFIG.views[view]?.[0]||'Custom');
+ for(const b of qa('[data-quick-view]'))b.setAttribute('aria-pressed',String(b.dataset.quickView===view));
+}
+function quick(name){
+ if(!CONFIG.views[name])return;view=name;const [, ...settings]=CONFIG.views[name];
+ const sat=settings.find(x=>Object.hasOwn(CONFIG.satellite,x))||'off';$('satelliteMode').value=sat;
+ for(const [key] of chips)if(!['obsToggle','alertsToggle','satelliteMode','sigmetToggle'].includes(key))$(key).checked=settings.includes(key);
+ $('obsToggle').checked=$('alertsToggle').checked=true;
+ $('shadeMode').value=name==='gusts'?'gust':'temperature';$('cloudMode').value=name==='icing'?'icing':'total';
+ if(name==='upper500'||name==='rapir')$('upper500Wind').checked=$('upper500Height').checked=true;
+ syncData();requestRender();
+}
+function changed(){view='custom';$('moreQuickViews').value='';if(map)map.closePopup();syncData();makeRings();requestRender();}
+function staticOn(key){return key==='classes'?enabled('classToggle')||enabled('classEToggle'):key==='rules'?enabled('sfraToggle'):key==='special'?enabled('suaToggle'):enabled(borderKeys[key][0]);}
+function syncData(force=false,only=null){
+ const allowed=k=>only==null||only===k,liveMode=frame==null;
+ // The standalone station, forecast discussion and alert panels are live independently of their map switches.
+ if(allowed('obs'))work('obs',CONFIG.interval.obs,loadReports,force,true);
+ if(allowed('afd'))work('afd',CONFIG.interval.afd,loadAFD,force);
+ if(allowed('alerts')){
+  work('alerts',CONFIG.interval.alerts,()=>loadAlerts({area:'AZ'}),force,true);
+  work('homeAlerts',CONFIG.interval.alerts,()=>loadAlerts({point:`${home.la},${home.lo}`}),force,true);
+ }
+ if(!map)return;
+ if(allowed('radar')&&enabled('radarToggle')&&liveMode){if(force)removeImage('radar');work('radar',CONFIG.interval.radar,radarMeta,force);}
+ const mode=val('satelliteMode');
+ if(!liveMode&&allowed('satellite')&&CONFIG.satellite[mode]?.[2])work('gibs',CONFIG.interval.satellite,gibsTimes,force);
+ if(allowed('satellite')&&mode!=='off'&&liveMode){if(force)removeImage('satellite');if(mode!=='vis')work(`sat-${mode}`,CONFIG.interval.satellite,()=>satelliteMeta(mode),force,true);
+  if(CONFIG.satellite[mode][2])work('gibs',CONFIG.interval.satellite,gibsTimes,force);}
+ if(allowed('lightning')&&enabled('glmToggle')&&liveMode)work('lightning',CONFIG.interval.lightning,loadLightning,force,true);
+ if(allowed('sigmet')&&enabled('sigmetToggle')&&liveMode)work('sigmet',CONFIG.interval.sigmet,loadSigmet,force,true);
+ if(allowed('air'))for(const k of Object.keys(CONFIG.air))if(staticOn(k))work(k,CONFIG.interval.air,()=>loadAir(k),force);
+ if(allowed('borders'))for(const k of Object.keys(borderKeys))if(staticOn(k))work(k,CONFIG.interval.borders,()=>loadBorder(k),force);
+ for(const k of Object.keys(CONFIG.sets))if(allowed(k)&&modelNeeded(k,!liveMode))ensureModel(k,!liveMode);
+ requestRender();
+}
+let zoneKey='',zoneBusy=false,zoneRetry=0;
+function syncZones(){
+ if(!map||!enabled('alertsToggle')||zoneBusy)return;
+ const f=currentAlerts(),key=f.map(alertId).join('|'),needed=f.some(x=>!x.geometry&&(x.properties?.affectedZones||[]).some(u=>!alertMapData[u]));
+ if(!needed||key===zoneKey&&Date.now()<zoneRetry)return;
+ zoneBusy=true;zoneKey=key;zoneRetry=Date.now()+CONFIG.interval.alerts*min;fillZones({features:f}).then(data=>{Object.assign(alertMapData,data);}).catch(()=>{}).finally(()=>{zoneBusy=false;requestRender();});
+}
+function loadLabel(k,field){
+ if(field)return `${field.name}${field.fallback?' · interpolation':' via Open-Meteo · estimated'} · Valid ${stamp(field.valid)}${field.adjusted?' · adjusted with METARs':''}`;
+ if(frame!=null)return modelWorking[modelCacheKey(k,true)]?'Loading historical model hours…':'No valid model hour for this frame.';
+ if(modelRetry>Date.now())return `Model rate limit. Retry at ${hm(modelRetry)}.`;
+ return modelWorking[modelCacheKey(k,false)]?'Downloading model samples…':`Model unavailable${modelFailed[modelCacheKey(k,false)]?': '+modelFailed[modelCacheKey(k,false)].reason:''}.`;
+}
+function legends(){
+ const surfaceOn=modelNeeded('surface',frame!=null),cl=val('cloudMode'),upperOn=modelNeeded('upper',frame!=null),sat=val('satelliteMode'),g=val('shadeMode')==='gust',s=layers.surface;
+ show('surfaceDataCard',surfaceOn);show('temperatureScale',enabled('tempToggle'));show('stationDataCard',enabled('obsToggle'));
+ show('radarDataCard',enabled('radarToggle'));show('satelliteDataCard',enabled('satelliteMode'));show('wind700DataCard',enabled('wind700Toggle')||enabled('upper500Toggle'));
+ show('cloudDataCard',enabled('cloudToggle'));show('cloudMapLegend',cl!=='icing');show('icingMapLegend',cl==='icing');
+ show('alertsDataCard',enabled('alertsToggle'));show('aviationDataCard',enabled('sigmetToggle'));show('glmDataCard',enabled('glmToggle'));
+ show('airDataCard',Object.keys(CONFIG.air).some(staticOn));show('borderDataCard',Object.keys(borderKeys).some(staticOn)||enabled('ringsToggle'));
+ txt('legendTitle',g?'Surface gusts (kt)':`2 m temperature (°${val('units')})`);
+ const scale=g?[0,10,20,30,40,50,60]:[-10,0,10,20,30,40,50].map(adjustT),legend=$('legendlabels');
+ legend.replaceChildren(...scale.map(v=>el('span',null,Math.round(v))));
+ q('.ramp',$('temperatureScale')).style.background=`linear-gradient(90deg,${CONFIG.colors.map(c=>`rgb(${c.join(',')})`).join(',')})`;
+ txt('motionStatus',enabled('windToggle')?paused.wind?'Surface wind paused':'Animated 10 m wind':'Surface wind off');
+ const has=(f,k)=>f?.nodes.some(n=>finite(n?.[k])),surfaceMissing=surfaceOn&&(!s||enabled('tempToggle')&&!has(s,g?'gust':'t')||enabled('windToggle')&&!has(s,'u'));
+ const subtitle=s?loadLabel('surface',s):loadLabel('surface');
+ txt('fieldNote',!surfaceOn?'Surface fields off.':`${subtitle}${surfaceMissing&&s?' · Some enabled fields have no readings':''}${s?.fallback?' · 300 km interpolation limit':''}${s?.fallback&&modelRetry>Date.now()?` · model retry ${hm(modelRetry)}`:''}`);
+ txt('fieldMode',!surfaceOn?'SURFACE FIELDS OFF':s?.fallback?'FROM AIRFIELD REPORTS':s?'ESTIMATED SURFACE FIELD':'SURFACE FIELD UNAVAILABLE');
+ const liveActive=Object.keys(CONFIG.sets).find(k=>modelNeeded(k,frame!=null)),model=liveActive&&layers[liveActive];
+ const title=model?.fallback?'AIRFIELD REPORTS':model?.name|| (liveActive?CONFIG.models[CONFIG.sets[liveActive].models[0]]:'MODEL FIELDS OFF');
+ const modelStatus=!liveActive?'Model overlays off.':model?.fallback?`Using airfield reports${modelRetry>Date.now()?` · model retry ${hm(modelRetry)}`:''}`:model?`Valid ${stamp(model.valid)} · ${model.count} samples${modelRetry>Date.now()?` · retry ${hm(modelRetry)}`:''}`:modelWorking[modelCacheKey(liveActive,frame!=null)]?'Loading model samples…':loadLabel(liveActive);
+ status('modelStatus',!!model||!liveActive,modelStatus,`02 / ${title}`);
+ const r=radarAt(),rImg=image.radar,rInfo=live.radar,rBusy=rImg&&!rImg.ready&&!rImg.error&&Date.now()-rImg.requested<CONFIG.timeout*1000;
+ txt('radarStatus',!enabled('radarToggle')?'Off':finite(r)?`IEM NEXRAD · Scan ${stamp(r)} · ${rImg?.ready?'Observed reflectivity':rBusy?'Loading tiles…':'Tiles unavailable'}${!palette?' · Point dBZ requires a readable source palette':''}`:rInfo?.loading?'IEM NEXRAD · Checking scans…':`IEM NEXRAD · ${frame!=null?'No scan for this frame':rInfo?.error||'No scan within 20 minutes'}`);
+ const satImg=image.satellite,satWork=sat==='vis'?live.gibs:live[`sat-${sat}`],satBusy=satImg&&!satImg.ready&&!satImg.error&&Date.now()-satImg.requested<CONFIG.timeout*1000;
+ txt('satelliteStatus',sat==='off'?'Off':frame!=null&&!satImg?'No verified satellite image for this frame.':satImg?.ready?`${satImg.wms?'IEM · GOES-West':'NASA GIBS · GOES-West / NOAA'} · ${finite(satImg.valid)?'Valid '+stamp(satImg.valid):'Latest available image; exact scan time not supplied'}${sat==='vis'?' · True color by day; infrared at night':''}`:satBusy||satWork?.loading?'GOES-West · Loading imagery…':`GOES-West · ${satWork?.error||'Imagery unavailable'}`);
+ const u=loadLabel('upper',layers.upper);txt('wind700Status',upperOn?`${u}${enabled('upper500Toggle')?' · 500 mb contours / barbs':''}`:'Off');
+ txt('wind700ControlStatus',enabled('wind700Toggle')?(paused.wind700?'Paused · estimates.':'Enabled · estimates.'):'Off · loads only when selected.');
+ txt('upper500ControlStatus',!enabled('upper500Toggle')?'Off · downloads only when selected.':!enabled('upper500Height')&&!enabled('upper500Wind')?'Enable contours or barbs.':'Enabled · see map legend.');
+ const ck=cl==='icing'?'icing':'cloud';txt('cloudStatus',enabled('cloudToggle')?loadLabel(ck,layers[ck]):'Off');txt('cloudControlStatus',enabled('cloudToggle')?'Enabled · see map legend.':'Off · loads only when selected.');
+ txt('alertMapStatus',frame!=null?(snapshot('alerts')?`NWS snapshot · ${stamp(snapshot('alerts').valid)}`:'No alert snapshot for this frame.'):info('alerts','NWS Arizona',`${currentAlerts().length} active${currentAlerts().some(f=>!alertGeometry(f))?' · some shapes unavailable':''}`));
+ txt('aviationForecast','Official NOAA Aviation Weather Center advisories');const av=snapshot('sigmet');txt('aviationLegendStatus',frame!=null?(av?`NWS SIGMET snapshot · ${stamp(av.valid)}`:'No SIGMET snapshot for this frame.'):info('sigmet','NWS SIGMET API',`${currentSigmets().length} in area`));
+ txt('aviationMapStatus',enabled('sigmetToggle')?'Enabled · see map legend.':'Off · enable SIGMETs to load.');
+ const fl=snapshot('lightning');$('glmStatus').replaceChildren(link(CONFIG.src.atmostorm,'Atmostorm / GOES GLM'),document.createTextNode(fl?` · ${stamp(fl.valid)} · ${currentLightning().length} in last 15 min`:frame!=null?' · No snapshot for this frame.':` · ${live.lightning?.error||'Loading…'}`));
+ txt('glmControlStatus',enabled('glmToggle')?'Enabled · see map legend.':'Off · loads only when selected.');
+ const air=Object.keys(CONFIG.air).filter(staticOn),br=Object.keys(borderKeys).filter(staticOn);
+ txt('airStatus',air.map(k=>info(k,`FAA ${k==='classes'?'controlled':k==='special'?'special use':'special rules'}`)).join(' | '));
+ const borderRoot=$('borderLegend');let note=q('p',borderRoot);if(!note){note=el('p');borderRoot.append(note);}
+ q('#stateBorderKey',borderRoot).parentElement.hidden=!enabled('stateBorderToggle');q('#countryBorderKey',borderRoot).parentElement.hidden=!enabled('countryBorderToggle');
+ note.textContent=[...br.map(k=>info(k,`Natural Earth ${k==='state'?'states / provinces':'country borders'}`)),...(enabled('ringsToggle')?['KLUF reference rings · 5 / 10 / 25 / 35 NM · static geometry']:[])].join(' | ');
+ if(!map){$('map').textContent='Map could not load. Check your internet connection and reload.';return;}
+ const retry=(key,n)=>hm(Math.max(Date.now(),(live[key]?.at||Date.now())+n*min));
+ const outage=(key,n,label)=>live[key]?.error?`${label} unavailable. Retry ${retry(key,n)}.`:'';
+ issue.obs=enabled('obsToggle')?outage('obs',CONFIG.interval.obs,'METARs'):'';
+ issue.model=frame==null&&(surfaceOn||upperOn||enabled('cloudToggle'))?(modelRetry>Date.now()?`Model limit reached. Retry ${hm(modelRetry)}.`:surfaceMissing&&!modelWorking[modelCacheKey('surface',false)]?'Surface estimates partly unavailable.':upperOn&&!layers.upper&&!modelWorking[modelCacheKey('upper',false)]?'Upper-air model unavailable.':enabled('cloudToggle')&&!layers[ck]&&!modelWorking[modelCacheKey(ck,false)]?'Cloud model unavailable.':''):'';
+ issue.radar=frame==null&&enabled('radarToggle')&&!rImg?.ready&&!rBusy&&!rInfo?.loading?`Radar unavailable. Retry ${retry('radar',CONFIG.interval.radar)}.`:'';
+ issue.sat=frame==null&&sat!=='off'&&!satImg?.ready&&!satBusy&&!satWork?.loading?`Satellite unavailable. Retry ${retry(sat==='vis'?'gibs':`sat-${sat}`,CONFIG.interval.satellite)}.`:'';
+ issue.ld=enabled('glmToggle')?outage('lightning',CONFIG.interval.lightning,'Lightning'):'';
+ issue.alert=enabled('alertsToggle')?outage('alerts',CONFIG.interval.alerts,'Weather alerts'):'';
+ issue.av=enabled('sigmetToggle')?outage('sigmet',CONFIG.interval.sigmet,'SIGMETs'):'';
+ issue.air=air.some(k=>live[k]?.error)?'Some FAA airspace unavailable.':'';
+ issue.borders=br.some(k=>live[k]?.error)?'Some borders unavailable.':'';
+ updateProblems();
+}
+let point=null,popup=null,popupRev=0;
+function pointPopup(ll,station){
+ const {lat:la,lng:lo}=ll;point={la,lo};$('cloudPlace').value=station&&airportList.some(a=>a.code===station.code)?station.code:'custom';
+ if(!map)return;const revision=++popupRev,n=el('div');n.style.overflowWrap='anywhere';
+ n.append(el('strong',null,station?`${station.code} · ${station.name}`:`${la.toFixed(3)}°, ${lo.toFixed(3)}°`));
+ const t=target(),items=[],get=spatial(layers.surface,la,lo),up=spatial(layers.upper,la,lo);
+ if(station){const r=obsAtFrame().find(a=>a.code===station.code);
+  if(r){items.push(`${fmtT(r.temp)} · ${windText(r.speed,r.dir)} · Gust ${gustText(r)}`,ageText(r.at,t)+(fresh(r,t)?'':' · Stale'));if(r.raw)items.push(r.raw);}
+  else items.push('No report available.');
+ }
+ if(insideAZ(la,lo)){
+  const temp=enabled('tempToggle')&&val('shadeMode')==='temperature'&&finite(get('t'))?fmtT(get('t')):'',gust=enabled('tempToggle')&&val('shadeMode')==='gust'&&finite(get('gust'))?`Gusts ${Math.round(get('gust'))} kt`:'',wind=enabled('windToggle')&&finite(get('u'))&&finite(get('v'))?`Wind ${windUV(get('u'),get('v'))}`:'';
+  if(temp||gust||wind)items.push(`${[temp,gust,wind].filter(Boolean).join(' · ')} (est.)`);
+  if(enabled('wind700Toggle')&&up('surface_pressure')>=700&&finite(up('u700')))items.push(`700 mb: ${windUV(up('u700'),up('v700'))} (est.)`);
+  if(enabled('upper500Toggle')&&finite(up('h500')))items.push(`500 mb: ${Math.round(up('h500'))} m${finite(up('t500'))?' · '+fmtT(up('t500')):''}${finite(up('u500'))?' · '+windUV(up('u500'),up('v500')):''} (est.)`);
+  const m=val('cloudMode');if(enabled('cloudToggle')){
+   if(m==='icing'&&layers.icing){const f=spatial(layers.icing,la,lo),bands=icingBands(f,station?.code===home.code?CONFIG.homeElevationFt/3.2808399:f('elevation'));
+    if(bands.length)items.push(`Potential icing: ${bands.map(([a,b])=>`${Math.round(a/100)*100}${Math.round(a/100)!==Math.round(b/100)?`–${Math.round(b/100)*100}`:''}`).join(', ')} ft AGL (est.)`);
+    else if(profile(f,f('elevation')).some(l=>l.flag))items.push('Potential icing flagged · height unavailable.');
+   }else{const p=spatial(layers.cloud,la,lo)(cloudKeys[m]);if(finite(p))items.push(`Cloud cover: ${Math.round(p)}% (est.)`);}
+  }
+ }
+ if(enabled('glmToggle')){const closest=currentLightning().map(a=>[a,distance(la,lo,a.la,a.lo)]).filter(([,d])=>d<=12).sort((a,b)=>a[1]-b[1])[0];if(closest)items.push(`Lightning: ${Math.round(closest[1]/1.852)} NM · ${Math.floor((t-closest[0].at)/min)} min ago`);}
+ if(enabled('alertsToggle')){const a=currentAlerts().filter(f=>visibleAlert(f)&&inGeometry(alertGeometry(f),la,lo));if(a.length)items.push(a.map(f=>f.properties?.event||'Weather alert').join(' · '));}
+ if(enabled('sigmetToggle')){const a=currentSigmets().filter(f=>inGeometry(f.geometry,la,lo));if(a.length){const p=el('p',null,a.map(f=>{const d=f.properties||{};return `${sigLabel(f)}: ${sigPhen(f)} · ${hm(sigStart(d))}–${hm(sigEnd(d))}`;}).join(' · ')+' ');p.append(link(CONFIG.src.sigmet,'Official text ↗'));items.push(p);}}
+ for(const f of airVisible)if(inGeometry(f.geometry,la,lo))items.push(airReading(f));
+ if(enabled('ringsToggle'))items.push(`${home.code}: ${Math.round(distance(la,lo,home.la,home.lo)/1.852)} NM`);
+ n.append(...items.map(x=>typeof x==='string'?el('p',null,x):x));
+ const r=enabled('radarToggle')?radarAt():NaN;
+ if(!items.length&&!finite(r))n.append(el('p',null,'No enabled-layer reading at this point.'));
+ if(!popup)popup=L.popup({maxWidth:300,autoPanPadding:[12,12]});popup.setLatLng(ll).setContent(n).openOn(map);
+ if(finite(r))radarReading(ll,r).then(s=>{if(revision!==popupRev||!map.hasLayer(popup))return;if(s)n.append(el('p',null,s));else if(!items.length)n.append(el('p',null,'No readable radar value at this point.'));popup.update();});
+}
+let profileGen=0;
+async function loadProfile(){
+ const id=val('cloudPlace'),place=airportList.find(a=>a.code===id)||point;
+ if(!place){txt('cloudResult','Choose an airport or select a point on the map first.');return;}
+ const revision=++profileGen;txt('cloudResult','Loading model profile…');$('cloudRefresh').disabled=true;
+ try{
+  const t=target(),history=frame!=null,cache=`profile:${place.la.toFixed(3)},${place.lo.toFixed(3)}:${history?12:3}`;
+  let data=readCache(cache);const validCache=data&&Date.now()-data.saved<CONFIG.cacheMinutes*min&&finite(closestHour(data.item?.hourly?.time,t,history));
+  if(!validCache){
+   if(modelRetry>Date.now())throw Error(`Model limit reached. Retry at ${hm(modelRetry)}.`);
+   data=null;let error;
+   for(const model of CONFIG.sets.icing.models){try{
+    let item=await json(withQuery(CONFIG.src.model,{latitude:place.la,longitude:place.lo,models:model,hourly:CONFIG.sets.icing.vars,past_hours:history?12:3,forecast_hours:2,wind_speed_unit:'kn',timeformat:'unixtime',timezone:'GMT'}));if(Array.isArray(item))item=item[0];
+    if(!item.hourly?.time||!CONFIG.sets.icing.vars.every(k=>item.hourly[k]?.some(finite)))throw Error('Required profile variables unavailable');
+    data={item,model,saved:Date.now()};writeCache(cache,data);break;
+   }catch(e){error=e;
+    if(e.code===429){const retry=Number(e.retry);modelRetry=e.retry&&finite(retry)?Date.now()+Math.max(1,retry)*1000:time(e.retry)>Date.now()?time(e.retry):Date.now()+CONFIG.retryMinutes*min;throw Error(`Model limit reached. Retry at ${hm(modelRetry)}.`);}
+   }}if(!data)throw error||Error('Profile unavailable');
+  }
+  if(revision!==profileGen)return;const h=data.item.hourly,valid=closestHour(h.time,t,history),i=h.time.findIndex(v=>time(v)===valid);if(i<0)throw Error('No profile for this time');
+  const ground=place.code===home.code?CONFIG.homeElevationFt/3.2808399:num(data.item.elevation),f=k=>num(h[k]?.[i]),tab=el('table','profile-table'),thead=el('thead'),row=el('tr'),body=el('tbody');
+  row.append(...['Pressure','Temperature','RH','Height AGL','Potential icing'].map(s=>el('th',null,s)));thead.append(row);tab.append(thead,body);
+  for(const a of profile(f,ground)){
+   const row=el('tr'),above=a.above,flag=above?(a.flag?'Flagged':finite(a.t)&&finite(a.rh)&&finite(f('cloud_cover'))?'No flag':'Unknown'):'Below model ground';
+   row.append(...[`${a.p} hPa`,above?fmtT(a.t):'—',above&&finite(a.rh)?`${Math.round(a.rh)}%`:'—',above&&finite(a.agl)?`${Math.round(Math.max(0,a.agl)).toLocaleString()} ft`:'—',flag].map(s=>el('td',null,s)));if(a.flag)row.classList.add('limit-hit');body.append(row);
+  }
+  const note=el('p','forum-note',`${place.name||`${place.la.toFixed(3)}, ${place.lo.toFixed(3)}`} · ${CONFIG.models[data.model]} via Open-Meteo · ${stamp(valid)} local · Cloud cover ${finite(f('cloud_cover'))?Math.round(f('cloud_cover'))+'%':'unavailable'}`);
+  $('cloudResult').replaceChildren(note,tab);
+ }catch(e){if(revision===profileGen)txt('cloudResult',`Profile unavailable. ${e?.message||''}`);}
+ finally{if(revision===profileGen)$('cloudRefresh').disabled=false;requestRender();}
+}
+let frameTimes=[],frameIndex=0, frameBusy=false,playing=false,playTimer=0,playRev=0;
+function rebuildFrames(){
+ const t=Date.now(),dt=number('historyStep')*min,end=Math.floor(t/dt)*dt,n=Math.round(number('historyWindow')*hour/dt);
+ frameTimes=range(n+1,i=>i===n?t:end-(n-i)*dt);const slider=$('historySlider');slider.max=n;
+ frameIndex=n;slider.value=n;
+}
+function clockAndFact(){
+ const t=Date.now();txt('clock',`${stamp(t,{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})} MST`);
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:CONFIG.timezone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(t).map(x=>[x.type,x.value]));
+ const d=Date.UTC(+p.year,+p.month-1,+p.day),a=CONFIG.facts[(d/86400000)%CONFIG.facts.length], n=$('dailyFact');
+ if(n.dataset.day!==String(d)){n.dataset.day=d;txt('factDate',stamp(t,{month:'short',day:'numeric',year:'numeric'}));txt('factTopic',a[0]);txt('factHead',a[1]);txt('factText',a[2]);const x=$('factLink');x.href=a[3];x.textContent='Read the source ↗';}
+}
+function historySummary(){
+ const count=frameTimes.length, max=count-1;
+ txt('historyMode',frame==null?'LIVE':playing?'PLAYBACK':'HISTORY');txt('historyTime',frame==null?'Latest available data':`${stamp(frame)} MST`);
+ txt('historyPlay',playing?'❚❚ Pause history':'▶ Play history');
+ $('historyPlay').setAttribute('aria-pressed',String(playing));$('historyPrev').disabled=frame!=null&&frameIndex<=0;$('historyNext').disabled=frame==null||frameIndex>=max;
+ const availability=[],modelKeys=Object.keys(CONFIG.sets).filter(k=>modelNeeded(k,frame!=null));
+ if(frame!=null){
+  for(const k of modelKeys){const field=layers[k];availability.push(`${k==='upper'?'Upper air':k==='surface'?'Surface':k==='icing'?'Icing':'Clouds'}: ${field?stamp(field.valid):'no hour'}`);}
+  if(enabled('radarToggle'))availability.push(`Radar: ${image.radar?.ready&&finite(radarAt())?stamp(radarAt()):'no verified scan'}`);
+  if(enabled('satelliteMode'))availability.push(`Satellite: ${image.satellite?.ready&&finite(image.satellite.valid)?stamp(image.satellite.valid):'no verified frame'}`);
+  const names={obs:'METARs',alerts:'Alerts',sigmet:'SIGMETs',lightning:'Lightning'};
+  for(const [k,i] of [['obs','obsToggle'],['alerts','alertsToggle'],['sigmet','sigmetToggle'],['lightning','glmToggle']])if(enabled(i)){
+   const available=k==='obs'?!!nearestReports(frame).length:!!snapshot(k);availability.push(`${names[k]}: ${available?'recorded':'no snapshot'}`);
+  }
+ }
+ txt('historyStatus',frame==null?'Choose your overlays, then play. Hourly model fields repeat between hours. Live panels stay live.':frameBusy?'Loading the selected frame… Missing layers are hidden.':'Missing layers are hidden. Hourly models use their most recent valid hour.');
+ const root=$('historyFrames');root.replaceChildren(el('p',null,`Window: ${stamp(frameTimes[0])} – ${stamp(frameTimes[max])} MST · ${count} frames · ${number('historyStep')} min step.`));
+ if(availability.length)root.append(el('p',null,availability.join(' · ')));else root.append(el('p',null,`Station, lightning and advisory snapshots are recorded only while this page is open (since ${stamp(openStamp)}).`));
+}
+function stopPlay(){playing=false;playRev++;clearTimeout(playTimer);requestRender();}
+function enterFrame(i){
+ if(!frameTimes.length)rebuildFrames();frameIndex=clamp(i,0,frameTimes.length-1);frame=frameTimes[frameIndex];$('historySlider').value=frameIndex;
+ frameBusy=true;if(map)map.closePopup();syncData();requestRender();
+ const chosen=frame,jobs=Object.keys(CONFIG.sets).filter(k=>modelNeeded(k,true)).map(k=>ensureModel(k,true)).filter(Boolean);
+ const sat=val('satelliteMode');if(map&&CONFIG.satellite[sat]?.[2]&&!live.gibs?.value){const g=work('gibs',CONFIG.interval.satellite,gibsTimes);if(g)jobs.push(g);}
+ return Promise.allSettled(jobs).then(async()=>{
+  await new Promise(resolve=>requestAnimationFrame(resolve));if(frame!==chosen)return;
+  if(map&&(enabled('radarToggle')||enabled('satelliteMode'))){
+   const end=Date.now()+CONFIG.timeout*1000;
+   while(frame===chosen&&Date.now()<end){
+    const r=enabled('radarToggle')&&finite(radarAt())&&(!image.radar||image.radar.key!==String(radarAt())||!image.radar.ready&&!image.radar.error);
+    const s=image.satellite&&image.satellite.valid<=chosen&&!image.satellite.ready&&!image.satellite.error;
+    if(!r&&!s)break;await new Promise(resolve=>setTimeout(resolve,120));
+   }
+  }
+  if(frame===chosen){frameBusy=false;requestRender();}
+ });
+}
+function returnLive(){stopPlay();frame=null;frameBusy=false;rebuildFrames();if(map)map.closePopup();syncData();requestRender();}
+async function playHistory(){
+ if(playing){stopPlay();return;}
+ if(frame==null)rebuildFrames();
+ const i=frame==null||frameIndex===frameTimes.length-1?0:frameIndex;playing=true;const token=++playRev;
+ const next=async index=>{if(!playing||token!==playRev)return;await enterFrame(index);if(!playing||token!==playRev)return;
+  if(index===frameTimes.length-1){stopPlay();return;}playTimer=setTimeout(()=>next(index+1),CONFIG.playback[val('historySpeed')]);};
+ next(i);
+}
+function sourceNotes(){
+ const s=CONFIG.src,setup=$('setup'),footer=q('.footer'),sources=[
+  [s.esri,'Esri World Imagery','Satellite basemap (not live); credited to Esri, Maxar and Earthstar Geographics.'],
+  [s.obs,'Iowa Environmental Mesonet (IEM)','Arizona METARs every 5 minutes. A report stays fresh for 90 minutes; missing gusts are not treated as zero. Flight category is estimated from METAR visibility and ceiling.'],
+  [s.nws,'National Weather Service (NWS)','Fallback METARs, state and point alerts every 5 minutes; forecast discussion every 10 minutes. Some alert shapes use affected-zone boundaries.'],
+  [s.modelDocs,'Open-Meteo','Weather model data are sampled on coarse Arizona grids and bilinearly interpolated. Model name and valid hour are shown with each field. Cached for 60 minutes, if local storage is available. Historical hours are not necessarily forecasts as issued at the time.'],
+  [s.radarDocs,'IEM NEXRAD','Observed mosaic timestamps checked every 5 minutes. Live scans older than 20 minutes are hidden. Point reflectivity uses exact palette matches when readable.'],
+  [s.goesWms,'IEM GOES-West','Infrared and water-vapor imagery; checked every 5 minutes.'],
+  ['https://www.earthdata.nasa.gov/data/tools/gibs','NASA GIBS','Fallback infrared and GeoColor imagery (True Color by day; blended infrared at night). The latest-tile endpoint may not identify its scan time.'],
+  [s.atmostorm,'Atmostorm','GOES GLM flash locations from the last 15 minutes, refreshed every 2 minutes when enabled. No markers does not establish lightning-free conditions.'],
+  [s.sigmet,'NOAA Aviation Weather Center','SIGMETs refreshed every 5 minutes when enabled. Check official aviation weather before flight.'],
+  [s.faa,'Federal Aviation Administration (FAA)','Controlled airspace, special-use airspace and special rules checked daily while enabled. Not a substitute for official charts or Notices to Air Missions.'],
+  ['https://www.naturalearthdata.com/','Natural Earth','Version 5.1.2 state and country boundaries, checked daily while enabled.']
+ ];
+ const intro=q('p',setup),p=el('p',null,'When the surface model is unavailable, recent observations within 300 km are interpolated by inverse-distance squared weighting. With adjustment enabled, model-minus-observation differences are corrected using observed residuals tapered to zero at 100 km. Potential icing uses temperature, humidity and modeled cloud fraction; it does not measure liquid water. Range rings are static reference geometry.');
+ intro.replaceWith(p);
+ const list=el('ul');for(const [url,label,desc] of sources){const li=el('li');li.append(link(url,label),document.createTextNode(` — ${desc}`));list.append(li);}setup.append(list);
+ footer.replaceChildren(document.createTextNode('BEN · Experimental and personal. Not an official weather source. Not for flight planning or safety decisions. Sources: '));sources.forEach(([url,label],i)=>{if(i)footer.append(document.createTextNode(' · '));footer.append(link(url,label));});
+}
+let lastRender='';
+function render(){
+ viewControls();computeFields();drawStations();drawAlertUI();syncZones();drawAlertMap();drawSigmet();drawAir();drawBorders();drawImages();drawAFD();
+ const k=JSON.stringify([frame,live.obs?.ok,live.lightning?.ok,Object.values(layers).map(x=>[x?.valid,x?.name,x?.saved,x?.adjusted,x?.count]),['tempToggle','windToggle','wind700Toggle','upper500Toggle','upper500Wind','upper500Height','cloudToggle','glmToggle'].map(enabled),['shadeMode','cloudMode','cloudOpacity','opacity','upper500Opacity','glmOpacity','glmSize'].map(val),Math.floor(Date.now()/min)]);
+ if(k!==lastRender){lastRender=k;redraw();}historySummary();legends();
+}
+let pseudoFull=false,scrollBefore=0;
+function fullFallback(on){
+ pseudoFull=on;if(on){scrollBefore=window.scrollY;Object.assign(mapPanel.style,{position:'fixed',inset:'0',width:'100%',height:'100dvh',zIndex:'10001',display:'flex',flexDirection:'column',overflow:'auto'});Object.assign($('map').style,{flex:'1 0 260px',minHeight:'260px',height:'auto'});document.body.style.overflow='hidden';}
+ else{for(const k of ['position','inset','width','height','zIndex','display','flexDirection','overflow'])mapPanel.style[k]='';for(const k of ['flex','minHeight','height'])$('map').style[k]='';document.body.style.overflow='';window.scrollTo(0,scrollBefore);}
+ txt('fullscreenMap',on?'Exit full screen':'Full screen');
+}
+function wire(){
+ for(const [k,id,label] of [['wind','pauseFlow','wind'],['wind700','pause700','700 mb']]){
+  const paintButton=()=>{txt(id,`${paused[k]?'Resume':'Pause'} ${label}`);$(id).setAttribute('aria-pressed',String(paused[k]));};paintButton();
+  on(id,'click',()=>{paused[k]=!paused[k];paintButton();ensureAnimation();requestRender();});
+ }
+ for(const [id,layer] of Object.entries({refreshRadar:'radar',satelliteRefresh:'satellite',refresh700:'upper',refreshRap500:'upper',cloudMapRefresh:null,refreshGlm:'lightning',refreshAlerts:'alerts',refreshAviation:'sigmet',retryAir:'air'})){
+  on(id,'click',()=>{const k=layer??(val('cloudMode')==='icing'?'icing':'cloud');syncData(true,k);requestRender();});
+ }
+ on('refresh','click',()=>{syncData(true);requestRender();});
+ for(const [card] of cards)for(const n of qa('.layer-primary input,.layer-primary select',card))n.addEventListener('change',changed);
+ for(const id of ['shadeMode','cloudMode'])on(id,'change',changed);
+ for(const id of ['opacity','radarOpacity','satelliteOpacity','cloudOpacity','upper500Opacity','glmOpacity','glmSize','stateBorderColor','countryBorderColor','borderWidth','upper500Height','upper500Wind','blendToggle','units'])on(id,'input',requestRender);
+ for(const b of qa('[data-quick-view]'))b.addEventListener('click',()=>{$('moreQuickViews').value='';quick(b.dataset.quickView);});
+ on('moreQuickViews','change',()=>quick(val('moreQuickViews')));on('layerSearch','input',viewControls);
+ tabButtons.forEach((b,i)=>{const activate=()=>{tab=b.dataset.layerTab;viewControls();};b.addEventListener('click',activate);
+  b.addEventListener('keydown',e=>{let j;if(e.key==='ArrowRight')j=(i+1)%tabButtons.length;else if(e.key==='ArrowLeft')j=(i+tabButtons.length-1)%tabButtons.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=tabButtons.length-1;else return;e.preventDefault();tabButtons[j].click();tabButtons[j].focus();});});
+ on('toggleLayers','click',()=>{const hide=$('weatherWorkspace').classList.toggle('layers-hidden');show('layerPanel',!hide);$('toggleLayers').setAttribute('aria-expanded',String(!hide));txt('toggleLayers',hide?'Show layer controls':'Hide layer controls');});
+ on('expandMap','click',()=>{const b=mapPanel.classList.toggle('map-expanded');$('expandMap').setAttribute('aria-pressed',String(b));txt('expandMap',b?'Collapse map':'Expand map');});
+ on('fullscreenMap','click',async()=>{if(pseudoFull){fullFallback(false);return;}if(document.fullscreenElement){await document.exitFullscreen().catch(()=>{});return;}try{if(!mapPanel.requestFullscreen)throw Error();await mapPanel.requestFullscreen();}catch{fullFallback(true);}});
+ document.addEventListener('fullscreenchange',()=>txt('fullscreenMap',document.fullscreenElement?'Exit full screen':'Full screen'));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pseudoFull)fullFallback(false);});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncData();ensureAnimation();}else if(playing)stopPlay();});
+ on('resetMap','click',()=>{moved=false;fitMap();});on('focusHome','click',()=>locate(home));
+ on('fitRings','click',()=>{if(!map)return;const max=CONFIG.rings.at(-1)*1852, center=L.latLng(home.la,home.lo);map.fitBounds(center.toBounds(max*2),{padding:CONFIG.padding,animate:false});});
+ on('toggleMapData','click',()=>{const minimized=$('mapDataPanel').classList.toggle('is-minimized');show('mapDataBody',!minimized);$('toggleMapData').setAttribute('aria-expanded',String(!minimized));txt('toggleMapData',minimized?'Show legends':'Hide legends');});
+ on('historyLive','click',returnLive);on('historyPlay','click',playHistory);
+ on('historyPrev','click',()=>{stopPlay();if(frame==null)rebuildFrames();enterFrame(frameIndex-1);});
+ on('historyNext','click',()=>{stopPlay();enterFrame(frameIndex+1);});on('historySlider','input',()=>{stopPlay();enterFrame(number('historySlider'));});
+ for(const id of ['historyWindow','historyStep'])on(id,'change',()=>{const t=frame;stopPlay();rebuildFrames();if(t!=null)enterFrame(frameTimes.reduce((best,v,i)=>Math.abs(v-t)<Math.abs(frameTimes[best]-t)?i:best,0));requestRender();});
+ for(const [id,set] of [['alertsShowAll',true],['alertsHideAll',false],['alertsDefaultFilters',true]])on(id,'click',()=>{
+  alertFilter.clear();alertShown.clear();if(!set)for(const f of [...currentAlerts('alerts',false),...currentAlerts('homeAlerts',false)])alertFilter.set(f.properties?.event,false);
+  refreshAlertSwitches();drawAlertMap();
+ });
+ on('afdFormat','click',()=>{const b=$('afdFormat'),show=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(show));b.textContent=show?'Show readable paragraphs':'Show original formatting';drawAFD();});
+ on('cloudRefresh','click',loadProfile);on('cloudPlace','change',()=>txt('cloudResult','Press Load / refresh profile to inspect this location.'));
+}
+$('units').value=CONFIG.units;
+$('layerPanel').style.maxHeight='calc(90dvh - 24px)';
+for(const a of airportList){const option=el('option',null,`${a.code} · ${a.name}`);option.value=a.code;$('cloudPlace').append(option);}
+$('cloudPlace').value=home.code;$('cloudPlace').style.maxWidth='100%';
+txt('cloudResult','Choose a location, then load the model profile.');
+sourceNotes();clockAndFact();rebuildFrames();mapInit();wire();render();syncData();
+setInterval(clockAndFact,1000);
+setInterval(()=>{if(frame==null)rebuildFrames();if(!document.hidden)syncData();requestRender();},30000);
+})();
+
+</script>
+</body>
+</html>
